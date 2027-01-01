@@ -89,7 +89,11 @@ class Gallery : Window
         var logo = new Image { Source = Actions.Preview(29), Height = 50, Width = 45, Stretch = Stretch.Uniform };
         head.Children.Add(logo);
         var title = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(7, 0, 0, 0) };
+#if HARNESS
+        var main = Txt(Edition.Product, 16, Dark, true);
+#else
         var main = Txt("霜翎", 19, Dark, true);
+#endif
         main.HorizontalAlignment = HorizontalAlignment.Left;
         title.Children.Add(main);
         status = Txt("", 11.5, Muted);
@@ -100,7 +104,7 @@ class Gallery : Window
         Action<UIElement> right = x => { DockPanel.SetDock(x, Dock.Right); head.Children.Add(x); };
         right(Mark("\uE711", Close, "收起动作册"));
         right(Mark("\uE713", () => { settings = !settings; DrawPage(); }, "偏好设置"));
-        right(Mark("\uE9D9", () => { pet.Quota(); }, "查询 Codex 额度"));
+        right(Mark("\uE9D9", () => { pet.Quota(); }, "查看 " + Edition.Quota));
         root.Children.Add(head);
         var bar = new UniformGrid { Rows = 1, Columns = 3, Height = 36, Margin = new Thickness(0, 15, 0, 9) };
         for (int i = 0; i < 3; i++)
@@ -124,7 +128,7 @@ class Gallery : Window
         }
         root.Children.Add(modesRow);
         var row = new DockPanel { Height = 35, LastChildFill = false };
-        var hint = Txt("单击查额度   ·   拖动移动   ·   滚轮缩放", 11, Muted);
+        var hint = Txt(Edition.Hint + "   ·   拖动移动   ·   滚轮缩放", 11, Muted);
         row.Children.Add(hint);
         var quit = Link(Txt("退出", 12, Muted), () => pet.Close());
         quit.Width = 46;

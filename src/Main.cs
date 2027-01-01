@@ -11,9 +11,9 @@ using System.Threading.Tasks;
 using System.Linq;
 using System.Windows.Threading;
 using System.Collections.Generic;
-[assembly: AssemblyTitle("霜翎 · 桌面伙伴")]
-[assembly: AssemblyVersion("3.1.0.0")]
-[assembly: AssemblyProduct("霜翎 · 桌面伙伴")]
+[assembly: AssemblyTitle(Edition.Product)]
+[assembly: AssemblyVersion(Edition.Version)]
+[assembly: AssemblyProduct(Edition.Product)]
 class Program
 {
     static void Shot(Window g, string path)
@@ -73,6 +73,11 @@ class Program
     {
         try
         {
+#if HARNESS
+            HarnessRuntime.Initialize();
+            if (args.Length == 1 && args[0] == "--harness-check")
+                return HarnessRuntime.Check();
+#endif
             if (args.Length == 1 && args[0] == "--test")
             {
                 Directory.CreateDirectory("qa");
@@ -102,8 +107,8 @@ class Program
                 return 0;
             }
             bool first;
-            using (var guard = new Mutex(true, @"Local\ShuanglingLife29", out first))
-            using (var wake = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\ShuanglingLifeShow29"))
+            using (var guard = new Mutex(true, @"Local\" + Edition.Instance, out first))
+            using (var wake = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\" + Edition.Wake))
             {
                 if (!first)
                 {

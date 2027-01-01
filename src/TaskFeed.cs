@@ -8,31 +8,8 @@ using System.Text.RegularExpressions;
 
 // Local-only. The desktop and a separately launched app-server do not share
 // in-memory thread states. Use the read-only index and lifecycle event headers.
-internal sealed class TaskFeed
+internal sealed partial class TaskFeed
 {
-    internal sealed class Item
-    {
-        public string Title;
-        public string State;
-        public DateTime Changed;
-        public DateTime Since;
-        public string Stage;
-        public string Elapsed(DateTime now)
-        {
-            if (!Active || Since == DateTime.MinValue || Since > now)
-                return "";
-            var d = now - Since;
-            return d.TotalHours < 1 ? d.ToString(@"mm\:ss") : (int)d.TotalHours + d.ToString(@"\:mm\:ss");
-        }
-        public bool Active
-        {
-            get
-            {
-                return State == "进行中" || State == "等待回应";
-            }
-        }
-    }
-
     private sealed class Cursor
     {
         public long Position;

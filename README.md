@@ -1,20 +1,25 @@
 # 霜翎 · Shuangling Life
 
-霜翎是一款 Windows 桌面伙伴。这位银发白龙少女会跟随电脑时间起床、工作、休息和玩耍，也可以在头顶显示本机 Codex 正在处理的任务。
+霜翎是一款 Windows 桌面伙伴。她会跟随电脑时间起床、工作、休息和玩耍，头顶显示本机任务的进度。请按自己使用的软件选择一个版本。
 
-[下载 Windows x64 单文件版](https://github.com/tiannanxingz/Shuangling-Life/releases/latest/download/Shuangling-Life.exe) · [查看版本记录与校验值](https://github.com/tiannanxingz/Shuangling-Life/releases)
+| 版本 | Windows x64 单文件下载 | 单击霜翎 |
+| --- | --- | --- |
+| DeepSeek Harness 专版 | [Shuangling-Harness.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v3.2.0-harness/Shuangling-Harness.exe) | 查看小鲸鱼组件上次记录的余额及时间 |
+| Codex 版 | [Shuangling-Life.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v3.1.0/Shuangling-Life.exe) | 查询 Codex 剩余额度和重置时间 |
+
+[查看版本记录与校验值](https://github.com/tiannanxingz/Shuangling-Life/releases)
 
 <p align="center"><img src="docs/preview.gif" width="576" alt="早安、早餐、咖啡、飞行、冰雪魔法和抱玩偶"></p>
 
 ## 开始使用
 
-在 Windows 10 或 11（64 位，.NET Framework 4.8）上运行 `Shuangling-Life.exe`。动画已内置，首次启动时霜翎会出现在主屏右下角。程序没有数字签名，下载后可以对照发布页的 SHA-256 校验值。
+在 Windows 10 或 11（64 位，.NET Framework 4.8）上双击下载的程序。动画已内置，首次启动时霜翎会出现在主屏右下角。程序没有数字签名，下载后可以对照发布页的 SHA-256 校验值。
 
 升级时请从系统托盘退出旧版，再运行新版。重复启动同一版本会把霜翎带回主屏。本程序与 ChatGPT 内置 Pets 独立运行。
 
 | 操作 | 功能 |
 | --- | --- |
-| 左键单击 | 查询 Codex 剩余额度和当地重置时间 |
+| 左键单击 | 查看所选版本的余额记录或额度 |
 | 鼠标停在头顶任务条上 | 暂停轮换，查看各项任务的完整标题、状态、已用时间和更新时间 |
 | 右键 | 打开动作册，选择动作或播放模式 |
 | 按住左键拖动 | 移动霜翎 |
@@ -36,7 +41,19 @@
 
 动画由角色关键姿势和插值过渡帧组成。每套保存 73、97 或 121 帧，另有待机和 16 个视线方向。实际显示帧率取决于设备和播放设置。部分大幅动作可能有短暂重影。
 
-## 任务标题与隐私
+## DeepSeek Harness 专版
+
+启动 `Shuangling-Harness.exe`，照常在 [DeepSeek Harness](https://www.deepseek.com/harness/) 桌面端开始一个任务。出现「第 4 步」表示当前执行到第 4 步。总步数未知，数字仅表示步骤序号。鼠标停在任务条上，可查看多项任务、工具调用、等待批准等状态。没有活动任务时显示「等待新任务」。
+
+<p align="center"><img src="docs/harness.png" width="340" alt="两项虚构的 Harness 任务及当前步骤"></p>
+
+- 这个独立程序只监测 Harness，保留 29 套动作和自动作息。与 Codex 版同时启动会显示两个窗口。偏好单独保存在 `%LOCALAPPDATA%\Shuangling\harness.json`。
+- 已按 Windows 桌面端 0.3.0-rc.4 的 v4 会话格式测试。每 2 秒只读检查 `DSH_HOME`（默认 `~/.dsh`）下的 `sessions/*/*/session.v4.jsonl.zstd`，根据 `storages/workspace.json` 排除归档会话。每次最多检查 32 个文件，最多显示 8 项，跳过子任务。文件格式变化、记录延迟或超大单次写入可能导致漏报。
+- 程序在内存里解压本地事件，按事件类型、时间、标题和步骤更新显示，不展示聊天正文或命令内容。**右键 → 齿轮 → 任务标题 → 隐藏** 可停止读取并隐藏任务条。进行中的任务超过 12 分钟无新事件会暂时移出列表，结束状态保留 45 秒。
+- 单击读取可选小鲸鱼组件的 `.dshw-usage.json` 本地账本，标明记录时间。只有当天的记录才显示今日用量。缺少账本或记录不可用时会提示，任务进度仍可独立使用。余额可能有延迟，请以账户页面为准。
+- 不读取密钥或登录凭据，不发起模型请求，不修改 Harness 的设置或插件。运行参数 `--harness-check` 可在当前目录的 `qa/harness-check.txt` 查看识别数量和余额记录是否过期，不输出标题或金额。
+
+## Codex 版的任务标题与隐私
 
 头顶默认显示一行任务标题、状态和已用时间。多项任务每隔 7 秒轮换，`1/2` 表示当前展示两项中的第一项。把鼠标停在任务条上可以同时查看各项进度。计时从本轮任务开始，包含等待回应的时间。本地记录没有提供可靠的完成百分比。
 
@@ -55,8 +72,10 @@
 使用 Windows x64、.NET Framework 4.8 和 .NET 9 SDK。仓库包含完整播放资源，无需图像生成工具、GPU 模型或 Git LFS。请预留约 1 GB 磁盘空间。
 
 1. 克隆本仓库，进入项目目录。
-2. 用 PowerShell 运行根目录下的 `build.ps1`。
-3. 在生成的 `bin` 目录里打开 `Shuangling-Life.exe`。
+2. 使用 PowerShell 运行 `./build.ps1 -Harness` 生成 Harness 专版，或运行 `./build.ps1` 生成 Codex 版。
+3. 在生成的 `bin` 目录里打开对应的单文件程序。
+
+Harness 首次构建会从 NuGet 恢复 `dependencies.csv` 中固定版本的解压库和依赖，校验 SHA-256 后嵌入程序。运行时无需安装这些库。详见 [第三方声明](THIRD-PARTY-NOTICES.txt)。运行 `Shuangling-Harness.exe --test` 可用虚构会话验证增量读取、步骤、审批、并行任务、结束状态和过期余额。
 
 `src/` 包含 WPF 界面、播放控制、状态读取及测试代码。`store/` 包含 31 个动画序列文件。每个文件以小端 32 位帧数开头，随后依次存放各帧的 32 位字节长度和 PNG 数据。
 

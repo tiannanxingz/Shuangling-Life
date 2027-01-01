@@ -22,7 +22,7 @@ public class Prefs
     public int Size = 1, Rate = 1, Mode = 0, Last = 18;
     public bool Top = true, Effects = true, Gaze = true, ShowTask = true;
     public double X = -30000, Y = -30000;
-    static readonly string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Shuangling", "life.json");
+    static readonly string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Shuangling", Edition.PrefsFile);
     public static Prefs Read()
     {
         try
@@ -76,7 +76,7 @@ class Hero : Window
     {
         testing = demo;
         pref = demo ? new Prefs() : Prefs.Read();
-        Title = "霜翎 · 桌面伙伴";
+        Title = Edition.Product;
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         ShowInTaskbar = false;
@@ -154,7 +154,7 @@ class Hero : Window
             IsVisibleChanged += (s2, e2) => { MonitorTasks(); CompositionTarget.Rendering -= Tick; if (IsVisible) { previous = -1; CompositionTarget.Rendering += Tick; } };
             int start = pref.Mode == 1 ? pref.Last : pref.Mode == 2 ? 4 : 18;
             Select(start, false);
-            Say(pref.ShowTask ? "悬停任务条看进度  ·  单击查额度" : "单击查额度  ·  右键选动作", 6);
+            Say(pref.ShowTask ? "悬停任务条看进度  ·  " + Edition.Hint : Edition.Hint + "  ·  右键选动作", 6);
         };
         Closed += (s, e) => { taskLine.Watch(false); CompositionTarget.Rendering -= Tick; cancel.Cancel(); if (tray != null) { tray.Visible = false; tray.Dispose(); } Save(); };
     }
@@ -162,12 +162,12 @@ class Hero : Window
     {
         var m = new Forms.ContextMenuStrip();
         m.Items.Add("霜翎  ·  动作册", null, (s, e) => OpenMenu());
-        m.Items.Add("查看 Codex 额度", null, (s, e) => { ShowPet(); Quota(); });
+        m.Items.Add("查看 " + Edition.Quota, null, (s, e) => { ShowPet(); Quota(); });
         m.Items.Add("暂停 / 继续", null, (s, e) => Pause());
         m.Items.Add("移回主屏", null, (s, e) => { Home(); ShowPet(); Save(); });
         m.Items.Add("隐藏 / 显示", null, (s, e) => { if (IsVisible) Hide(); else ShowPet(); });
         m.Items.Add("退出霜翎", null, (s, e) => Close());
-        tray = new Forms.NotifyIcon { Text = "霜翎  ·  右键打开动作册", Icon = System.Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location), ContextMenuStrip = m, Visible = true };
+        tray = new Forms.NotifyIcon { Text = Edition.Product + "  ·  右键打开动作册", Icon = System.Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location), ContextMenuStrip = m, Visible = true };
         tray.MouseClick += (s, e) => { if (e.Button == Forms.MouseButtons.Left) OpenMenu(); };
     }
     public void Home()
@@ -245,13 +245,13 @@ class Hero : Window
         if (requesting)
             return;
         requesting = true;
-        Say("正在查询 Codex 额度…", 18);
+        Say("正在查询 " + Edition.Quota + "…", 18);
         try
         {
             string result = await Task.Run(() => Usage.Read());
             Say(result, 14);
         }
-        catch { Say("暂时查不到额度，请检查 Codex 登录和网络。", 6); }
+        catch { Say(Edition.NoQuota, 6); }
         finally { requesting = false; }
     }
     public void OpenMenu()

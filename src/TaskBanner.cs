@@ -122,11 +122,13 @@ internal sealed class TaskBanner : Border
         counter.Text = active < 2 ? "" : (selected + 1) + "/" + active;
         var current = items == null || items.Length == 0 ? null : items[selected];
         var now = DateTime.UtcNow;
-        title.Text = current == null ? "Codex" : current.Title;
+        title.Text = current == null ? Edition.Label : Edition.Tag + current.Title;
         var state = current == null ? (items == null ? "暂未连接" : "等待新任务") : current.State;
         if (current != null && current.Active)
         {
-            if (state == "进行中" && current.Stage == "调用工具")
+            if (state == "进行中" && current.Step > 0)
+                state = "第 " + current.Step + " 步";
+            else if (state == "进行中" && current.Stage == "调用工具")
                 state = "调用工具";
             string elapsed = current.Elapsed(now);
             if (elapsed.Length != 0)
@@ -159,12 +161,12 @@ internal sealed class TaskBanner : Border
         var now = DateTime.UtcNow;
         if (items == null || items.Length == 0)
         {
-            AddText(items == null ? "暂时读不到本机 Codex 的任务记录。" : "已连接本机 Codex，等待下一项任务。", 12, "#FBF9FF");
+            AddText(items == null ? Edition.Check : Edition.Ready, 12, "#FBF9FF");
             return;
         }
         int active = items.Count(t => t.Active);
         if (active > 0)
-            AddText("当前任务  ·  " + active + " 项", 11, "#CCB9FF", true);
+            AddText(Edition.Tag + "当前任务  ·  " + active + " 项", 11, "#CCB9FF", true);
         for (int index = 0; index < items.Length; index++)
         {
             if (index == active)
@@ -174,6 +176,8 @@ internal sealed class TaskBanner : Border
             string info = item.State;
             if (item.Active)
             {
+                if (item.Step > 0)
+                    info += "  ·  第 " + item.Step + " 步";
                 if (item.State == "进行中" && !string.IsNullOrEmpty(item.Stage))
                     info += "  ·  " + item.Stage;
                 var elapsed = item.Elapsed(now);

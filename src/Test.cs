@@ -36,8 +36,12 @@ static class Test
                     var now = DateTime.UtcNow;
                     var one = new TaskFeed.Item { Title = "整理本周的项目进度", State = "进行中", Stage = "处理结果", Since = now.AddMinutes(-3), Changed = now };
                     var two = new TaskFeed.Item { Title = "检查桌面伙伴的动作和显示效果", State = "等待回应", Since = now.AddMinutes(-8), Changed = now };
+#if HARNESS
+                    one.Step = 4;
+                    two.Step = 2;
+#endif
                     h.taskLine.Display(one, two);
-                    h.Say("Codex  ·  剩余额度\n示例数据  ·  每周余 80%", 1);
+                    h.Say(Edition.Example, 1);
                     await Task.Delay(540);
                     for (int test = 0; test < 2; test++)
                     {
