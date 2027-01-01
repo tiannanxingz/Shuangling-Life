@@ -4,7 +4,7 @@
 
 | 版本 | Windows x64 单文件下载 | 单击霜翎 |
 | --- | --- | --- |
-| DeepSeek Harness 专版 | [Shuangling-Harness.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v3.2.0-harness/Shuangling-Harness.exe) | 查看小鲸鱼组件上次记录的余额及时间 |
+| DeepSeek Harness 专版 | [Shuangling-Harness.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v3.2.1-harness/Shuangling-Harness.exe) | 查看小鲸鱼组件上次记录的余额及时间 |
 | Codex 版 | [Shuangling-Life.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v3.1.0/Shuangling-Life.exe) | 查询 Codex 剩余额度和重置时间 |
 
 [查看版本记录与校验值](https://github.com/tiannanxingz/Shuangling-Life/releases)
@@ -48,10 +48,18 @@
 <p align="center"><img src="docs/harness.png" width="340" alt="两项虚构的 Harness 任务及当前步骤"></p>
 
 - 这个独立程序只监测 Harness，保留 29 套动作和自动作息。与 Codex 版同时启动会显示两个窗口。偏好单独保存在 `%LOCALAPPDATA%\Shuangling\harness.json`。
-- 已按 Windows 桌面端 0.3.0-rc.4 的 v4 会话格式测试。每 2 秒只读检查 `DSH_HOME`（默认 `~/.dsh`）下的 `sessions/*/*/session.v4.jsonl.zstd`，根据 `storages/workspace.json` 排除归档会话。每次最多检查 32 个文件，最多显示 8 项，跳过子任务。文件格式变化、记录延迟或超大单次写入可能导致漏报。
+- 已用 Windows 桌面端 0.3.0-rc.4 的 v4 会话记录验证。每 2 秒只读检查 `DSH_HOME`（默认 `~/.dsh`）下的 `sessions/*/*/`，根据 `storages/workspace.json` 排除归档会话。每次最多检查 32 个文件，最多显示 8 项，跳过子任务。记录延迟或超大单次写入可能导致漏报。
 - 程序在内存里解压本地事件，按事件类型、时间、标题和步骤更新显示，不展示聊天正文或命令内容。**右键 → 齿轮 → 任务标题 → 隐藏** 可停止读取并隐藏任务条。进行中的任务超过 12 分钟无新事件会暂时移出列表，结束状态保留 45 秒。
 - 单击读取可选小鲸鱼组件的 `.dshw-usage.json` 本地账本，标明记录时间。只有当天的记录才显示今日用量。缺少账本或记录不可用时会提示，任务进度仍可独立使用。余额可能有延迟，请以账户页面为准。
-- 不读取密钥或登录凭据，不发起模型请求，不修改 Harness 的设置或插件。运行参数 `--harness-check` 可在当前目录的 `qa/harness-check.txt` 查看识别数量和余额记录是否过期，不输出标题或金额。
+- 不读取密钥或登录凭据，不发起模型请求，不修改 Harness 的设置或插件。运行参数 `--harness-check` 可在当前目录的 `qa/harness-check.txt` 查看识别数量、无法读取的数量和余额记录是否过期，不输出标题或金额。
+
+### Harness 更新后
+
+霜翎 3.2.1 按会话文件的结构判断兼容性。只更新桌面端版本号不需要重装霜翎。它按 [Harness 会话文件命名规则](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/session/session-persistence-jsonl/src/format.ts) 识别 `session.vN.jsonl` 和 `session.vN.jsonl.zstd`，在同一会话中只选版本号最高的一代，并核对文件头。只要关键事件结构兼容，调整字段顺序、增加无关字段或更换上述两种存储方式都能继续读取。
+
+无法读取某份记录时，霜翎会重试并提示「记录异常」或在其他任务旁标记警告。悬停可看说明。此时不会用旧版文件里的任务充当当前进度。归档索引格式无法确认时会暂时隐藏标题。余额账本异常只影响余额显示。
+
+如果后续版本更改会话目录、事件含义、压缩方式或账本结构，仍可能需要新版适配。程序不会自行下载或安装补丁。
 
 ## Codex 版的任务标题与隐私
 
@@ -75,7 +83,9 @@
 2. 使用 PowerShell 运行 `./build.ps1 -Harness` 生成 Harness 专版，或运行 `./build.ps1` 生成 Codex 版。
 3. 在生成的 `bin` 目录里打开对应的单文件程序。
 
-Harness 首次构建会从 NuGet 恢复 `dependencies.csv` 中固定版本的解压库和依赖，校验 SHA-256 后嵌入程序。运行时无需安装这些库。详见 [第三方声明](THIRD-PARTY-NOTICES.txt)。运行 `Shuangling-Harness.exe --test` 可用虚构会话验证增量读取、步骤、审批、并行任务、结束状态和过期余额。
+Harness 首次构建会从 NuGet 恢复 `dependencies.csv` 中固定版本的解压库和依赖，校验 SHA-256 后嵌入程序。运行时无需安装这些库。详见 [第三方声明](THIRD-PARTY-NOTICES.txt)。
+
+每次构建 Harness 专版都会先运行独立的 `bin/SessionFormatTests.exe`。测试使用临时目录中的模拟数据，不启动桌宠，覆盖多代日志、字段顺序、时间格式、增量写入、步骤、审批、并行任务、异常恢复和过期余额。测试中的 v5 及更高代号是模拟样例。失败会中止本次构建。另可运行 `./bin/SessionFormatTests.exe --local-summary` 只读核对本机会话，结果写入 `qa/harness-check.txt`。
 
 `src/` 包含 WPF 界面、播放控制、状态读取及测试代码。`store/` 包含 31 个动画序列文件。每个文件以小端 32 位帧数开头，随后依次存放各帧的 32 位字节长度和 PNG 数据。
 

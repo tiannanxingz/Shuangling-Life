@@ -11,6 +11,7 @@ Get-ChildItem store -Filter *.seq | ForEach-Object {$opt+="/resource:store\$($_.
 $sources=Get-ChildItem src -Filter *.cs
 if($Harness){
     $opt+='/define:HARNESS'
+    $opt+="/r:$fx\System.Runtime.Serialization.dll"
     $sources=@($sources | Where-Object {$_.Name -notin 'TaskFeed.cs','Usage.cs'}) + @(Get-ChildItem harness -Filter *.cs)
     # Keep the desktop app self-contained. Restore only pinned, hash-checked packages.
     Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -33,6 +34,14 @@ if($Harness){
         } finally { $zip.Dispose() }
     }
     $opt+='/resource:THIRD-PARTY-NOTICES.txt,licenses'
+    # Verify the reader on generated fixtures, without launching the WPF pet.
+    $checks=@($opt | Where-Object {$_ -notmatch '^/(resource:(store|THIRD)|out:|target:|win32icon:|r:.*\\WPF\\)'})
+    $checks+='/target:exe','/out:bin\SessionFormatTests.exe'
+    $testSources=@('src\TaskModel.cs','tests\SessionFormatTests.cs') + @(Get-ChildItem harness -Filter *.cs | ForEach-Object FullName)
+    dotnet $cc @checks @testSources
+    if ($LASTEXITCODE -ne 0) {throw 'Session test compilation failed'}
+    & "$PSScriptRoot\bin\SessionFormatTests.exe"
+    if ($LASTEXITCODE -ne 0) {throw 'Harness session tests failed'}
 }
 $sources=$sources | ForEach-Object FullName
 dotnet $cc @opt @sources

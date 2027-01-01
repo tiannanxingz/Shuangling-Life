@@ -45,7 +45,11 @@ internal static class Usage
     {
         var data = Snapshot();
         if (data == null)
+        {
+            if (File.Exists(Path.Combine(HarnessRuntime.Home(), ".dshw-usage.json")))
+                return "Harness  ·  暂无法核实余额\n本地账本可能正在更新或格式已改变";
             return "Harness  ·  暂无余额记录\n需要小鲸鱼组件的本地账本";
+        }
         var at = data.At.ToString(data.Today ? "HH:mm" : "yyyy/MM/dd HH:mm");
         return "Harness  ·  " + at + " 记录\n上次余额 " + data.Currency + data.Balance.ToString("0.00##") +
             (data.Today ? "  ·  今日已用 " + data.Currency + data.Used.ToString("0.00##") : "\n今日暂无新记录");

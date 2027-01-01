@@ -19,7 +19,7 @@ internal sealed class TaskBanner : Border
     TaskFeed.Item[] items;
     int tick, selected, seconds, generation;
     bool busy;
-    string color;
+    string color, notice;
 
     public TaskBanner()
     {
@@ -83,6 +83,7 @@ internal sealed class TaskBanner : Border
             ToolTip = null;
             rows.Children.Clear();
             items = null;
+            notice = null;
             Visibility = Visibility.Collapsed;
             title.Text = status.Text = counter.Text = "";
             return;
@@ -102,7 +103,10 @@ internal sealed class TaskBanner : Border
         catch (Exception) { }
         finally { busy = false; }
         if (timer.IsEnabled && request == generation)
+        {
+            notice = source.Notice;
             Display(data);
+        }
     }
 
     internal void Display(params TaskFeed.Item[] data)
@@ -124,6 +128,13 @@ internal sealed class TaskBanner : Border
         var now = DateTime.UtcNow;
         title.Text = current == null ? Edition.Label : Edition.Tag + current.Title;
         var state = current == null ? (items == null ? "暂未连接" : "等待新任务") : current.State;
+        if (notice != null)
+        {
+            if (current == null)
+                state = "记录异常";
+            else
+                title.Text = "⚠  " + title.Text;
+        }
         if (current != null && current.Active)
         {
             if (state == "进行中" && current.Step > 0)
@@ -135,7 +146,7 @@ internal sealed class TaskBanner : Border
                 state += "  " + elapsed;
         }
         status.Text = state;
-        string fill = current == null ? "#E0DAF4" : current.State == "已完成" ? "#ADF2D2" :
+        string fill = notice != null ? "#FFDABD" : current == null ? "#E0DAF4" : current.State == "已完成" ? "#ADF2D2" :
             current.State == "进行中" ? "#D8CBFF" : "#FFDABD";
         if (color != fill)
             badge.Background = Ui.Brush(color = fill);
@@ -159,9 +170,12 @@ internal sealed class TaskBanner : Border
     {
         rows.Children.Clear();
         var now = DateTime.UtcNow;
+        if (notice != null)
+            AddText(notice, 12, "#FFDABD");
         if (items == null || items.Length == 0)
         {
-            AddText(items == null ? Edition.Check : Edition.Ready, 12, "#FBF9FF");
+            if (notice == null)
+                AddText(items == null ? Edition.Check : Edition.Ready, 12, "#FBF9FF");
             return;
         }
         int active = items.Count(t => t.Active);

@@ -90,6 +90,53 @@ internal static class HarnessTests
                 yesterday.ToUnixTimeMilliseconds() + ",\"lastUnits\":150000000}}}}}}";
             File.WriteAllText(Path.Combine(home, ".dshw-usage.json"), data);
             Expect(Usage.Snapshot()?.Today == false && !Usage.Read().Contains("今日已用"), "dated balance");
+            File.WriteAllText(Path.Combine(home, ".dshw-usage.json"), "{\"accounting\":{\"version\":999}}");
+            Expect(Usage.Snapshot() == null, "unknown ledger must not display an amount");
+
+            // v5+ are synthetic upgrade scenarios, not assumed future product schemas.
+            at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - 5000;
+            Append(log, Frame(Event("turn/start")));
+            Expect(feed.Current().Single().Step == 0, "legacy active turn");
+            var later = Path.Combine(Folder("main"), "session.v5.jsonl");
+            var v5 = "{ \"delegationDepth\": 0, \"version\": 5, \"extra\": true, \"type\": \"session\" }\r\n";
+            var rows = v5 +
+                "{\"data\":{}, \"timestamp\":\"" + DateTime.UtcNow.AddSeconds(-5).ToString("O") + "\",\"type\":\"turn/start\"}\n" +
+                "{\"data\":{\"title\":\"升级验证\"},\"type\":\"session/title\"}\n" +
+                "{\"data\":{\"nested\":{\"step\":99},\"step\":7},\"type\":\"step/start\",\"time\":" + (at / 1000) + "}\n" +
+                "{\"data\":{\"type\":\"turn/end\"},\"type\":\"user/message\"}\n";
+            File.WriteAllText(later, rows, new UTF8Encoding(true));
+            File.SetLastWriteTimeUtc(later, DateTime.UtcNow.AddHours(-6));
+            File.WriteAllText(Path.Combine(Folder("main"), "session.v99.jsonl.tmp"), "unfinished");
+            var migrated = feed.Current().Single();
+            Expect(migrated.Title == "升级验证" && migrated.Step == 7 && migrated.Active, "newer generation, BOM, reordered fields and timestamps");
+            File.AppendAllText(later, Event("approval/asked") + "\n");
+            Expect(feed.Current().Single().State == "等待回应", "plain append");
+            File.AppendAllText(later, Event("turn/end", "{\"reason\":{\"extra\":1,\"kind\":\"completed\"}}") + "\n");
+            Expect(feed.Current().Single().State == "已完成", "no duplicate old active turn");
+
+            var newest = Path.Combine(Folder("main"), "session.v10.jsonl.zstd");
+            File.WriteAllBytes(newest, Frame(header + "\n" + Event("turn/start")));
+            Expect(feed.Current().Length == 0 && feed.Incompatible == 1 && feed.Notice != null, "mismatched version isolated");
+            var v10 = header.Replace(":4,", ":10,");
+            File.WriteAllBytes(newest, Frame(v10 + "\n" + Event("new-lifecycle/begin")));
+            Expect(feed.Current().Length == 0 && feed.Incompatible == 1, "unknown lifecycle");
+            Append(newest, Frame(Event("turn/start") + "\n" + Event("step/start", "{\"step\":12}")));
+            Expect(feed.Current().Single().Step == 12 && feed.Notice == null, "corrected generation resumes without restart");
+            Append(newest, Frame(Event("turn/new-outcome")));
+            Expect(feed.Current().Length == 0 && feed.Notice != null, "unknown outcome cannot leave stale active turn");
+            Append(newest, Frame(Event("turn/end", "{\"reason\":{\"kind\":\"aborted\"}}")));
+            Expect(feed.Current().Single().State == "已中断" && feed.Notice == null, "recognized outcome restores display");
+            File.WriteAllText(Path.Combine(Folder("different"), "session.v12.jsonl.gz"), "unsupported");
+            Expect(feed.Current().Single().State == "已中断" && feed.Incompatible == 1, "unreadable file cannot hide readable tasks");
+            var fresh = new TaskFeed();
+            File.WriteAllBytes(Path.Combine(Folder("different"), "session.v13.jsonl.zstd"),
+                Frame(header.Replace(":4,", ":13,") + "\n" + Event("turn/start") + "\n" + Event("approval/asked")));
+            Expect(fresh.Current().Length == 2 && fresh.Notice == null, "cold start after migration");
+            var index = Path.Combine(home, "storages", "workspace.json");
+            File.WriteAllText(index, "{\"global\":{\"unknownArchiveList\":[]}}");
+            Expect(fresh.Current() == null && fresh.Notice != null, "unknown archive schema hides titles");
+            File.WriteAllText(index, "{\"global\":{\"archivedSessionIds\":[\"other\",\"different\"]}}");
+            Expect(fresh.Current().Single().State == "已中断" && fresh.Notice == null, "recovery with new archive index");
         }
         finally
         {

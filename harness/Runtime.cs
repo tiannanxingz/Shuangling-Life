@@ -55,7 +55,7 @@ internal static class HarnessRuntime
         var balance = Usage.Snapshot();
         File.WriteAllText("qa/harness-check.txt",
             "sessions=" + feed.Readable + " main-with-turns=" + feed.WithTurns + " active-or-recent=" + (items == null ? -1 : items.Length) +
-            " cached-balance=" + (balance == null ? "unavailable" : balance.Today ? "today" : "older"));
-        return items == null ? 1 : 0;
+            " unreadable=" + feed.Incompatible + " cached-balance=" + (balance == null ? "unavailable" : balance.Today ? "today" : "older"));
+        return feed.Incompatible > 0 ? 2 : items == null ? 1 : 0;
     }
 }

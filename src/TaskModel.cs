@@ -2,6 +2,7 @@
 
 internal sealed partial class TaskFeed
 {
+    internal string Notice { get; private set; }
     internal sealed class Item
     {
         public string Title;
@@ -32,7 +33,7 @@ internal static class Edition
 #if HARNESS
     public const string Label = "DeepSeek Harness";
     public const string Product = "霜翎 · Harness";
-    public const string Version = "3.2.0.0";
+    public const string Version = "3.2.1.0";
     public const string PrefsFile = "harness.json";
     public const string Instance = "ShuanglingHarness";
     public const string Wake = "ShuanglingHarnessShow";
