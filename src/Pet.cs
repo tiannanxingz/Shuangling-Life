@@ -1,0 +1,459 @@
+﻿using System;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Web.Script.Serialization;
+using Forms = System.Windows.Forms;
+using System.Windows.Interop;
+
+public class Prefs
+{
+    public int Size = 1, Rate = 1, Mode = 0, Last = 18;
+    public bool Top = true, Effects = true, Gaze = true, ShowTask = true;
+    public double X = -30000, Y = -30000;
+    static readonly string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Shuangling", "life.json");
+    public static Prefs Read()
+    {
+        try
+        {
+            var p = new JavaScriptSerializer().Deserialize<Prefs>(File.ReadAllText(file));
+            if (p != null && p.Size >= 0 && p.Size <= 3 && p.Mode >= 0 && p.Mode <= 2 && p.Rate >= 0 && p.Rate <= 3 && p.Last > 0 && p.Last <= 30)
+                return p;
+        }
+        catch { }
+        return new Prefs();
+    }
+    public void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            File.WriteAllText(file, new JavaScriptSerializer().Serialize(this));
+        }
+        catch { }
+    }
+}
+
+class Hero : Window
+{
+    public static readonly double[] sizes = { .56, .76, .94, 1.15 };
+    public static readonly double[] rates = { .75, 1, 1.2, 1.45 };
+    public Prefs pref;
+    public int id, desired;
+    public bool paused;
+    public bool testing;
+    public int frames, changes;
+    public Stopwatch real = Stopwatch.StartNew();
+    static readonly Random random = new Random();
+    double t, elapsed, transition = -1, previous = -1, deadline, toastUntil;
+    bool moving, down, requesting; double gaze = -1;
+    int requestId;
+    Image figure = new Image(), previousImage = new Image();
+    SpriteFX fx = new SpriteFX();
+    TranslateTransform shift = new TranslateTransform();
+    public readonly TaskBanner taskLine = new TaskBanner();
+    Grid portrait; StackPanel messages;
+    Border toast;
+    TextBlock label;
+    BitmapSource[] clip, looks;
+    Gallery gallery;
+    System.Windows.Point pointer;
+    Forms.NotifyIcon tray;
+    CancellationTokenSource cancel = new CancellationTokenSource();
+    static readonly string[] lines = { "", "吃一点再出门。", "先吃饭，别让它凉了。", "少冰，三分甜。", "早安。窗外已经亮了。", "咖啡还热着。", "我只眯一小会儿。", "晚安，月亮交给我。", "轻一点……", "这页看完就休息。", "走吧，别迟到。", "我在这里陪你。", "今天就到这里。", "别急，还有下一页。", "这一条，我记下了。", "让我再核对一遍。", "稍等，我在想。", "好了。做得漂亮。", "嗯，我在。", "只给你看一眼。", "别一直看着我。", "哼。", "让我抱一会儿尾巴。", "有这么好笑吗？", "再来一局。", "跟得上吗？", "嘘，它停下来了。", "往高处去。", "接住这片雪。", "它和我有点像。", "我就在这里。" };
+    public Hero(bool demo = false)
+    {
+        testing = demo;
+        pref = demo ? new Prefs() : Prefs.Read();
+        Title = "霜翎 · 桌面伙伴";
+        WindowStyle = WindowStyle.None;
+        AllowsTransparency = true;
+        ShowInTaskbar = false;
+        ResizeMode = ResizeMode.NoResize;
+        ShowActivated = false;
+        Topmost = pref.Top;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Background = null;
+        var canvas = new Canvas { Width = 320, Height = 396 };
+        foreach (Image img in new[] { previousImage, figure })
+        {
+            img.Width = 288;
+            img.Height = 320;
+            img.Stretch = Stretch.Fill;
+            img.RenderTransform = shift;
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+            canvas.Children.Add(img);
+            Canvas.SetLeft(img, 16);
+            Canvas.SetTop(img, 76);
+        }
+        fx.Width = 320;
+        fx.Height = 396;
+        fx.IsHitTestVisible = false;
+        canvas.Children.Add(fx);
+        var layer = new Grid();
+        layer.Children.Add(new Viewbox { Child = canvas, Stretch = Stretch.Uniform });
+        var host = new Grid { Margin = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom };
+        portrait = layer;
+        layer.VerticalAlignment = VerticalAlignment.Bottom;
+        host.Children.Add(layer);
+        Content = host;
+        label = Ui.Txt("", 12, "#FBF9FF");
+        label.TextAlignment = TextAlignment.Center;
+        label.LineHeight = 20;
+        label.TextWrapping = TextWrapping.Wrap;
+        toast = new Border { CornerRadius = new CornerRadius(14), Background = Ui.Brush("#F139314F"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Padding = new Thickness(12, 7, 12, 7), Child = label, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+        messages = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center };
+        messages.Children.Add(taskLine);
+        toast.Margin = new Thickness(0, 4, 0, 0);
+        messages.Children.Add(toast);
+        host.Children.Add(messages);
+        Dimensions();
+        var area = SystemParameters.WorkArea;
+        Left = pref.X;
+        Top = pref.Y;
+        if (Left < SystemParameters.VirtualScreenLeft - Width / 2 || Left > SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - Width / 2 || Top < SystemParameters.VirtualScreenTop - Height / 3 || Top > SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - Height * .72)
+            Home();
+        MouseRightButtonUp += (s, e) => { OpenMenu(); e.Handled = true; };
+        MouseLeftButtonDown += (s, e) => { if (e.ChangedButton == MouseButton.Left) { pointer = PointToScreen(e.GetPosition(this)); moving = false; down = true; CaptureMouse(); } };
+        MouseMove += (s, e) =>
+        {
+            if (!down || e.LeftButton != MouseButtonState.Pressed)
+                return;
+            var p = PointToScreen(e.GetPosition(this));
+            var delta = p - pointer;
+            if (!moving && delta.Length < 5)
+                return;
+            moving = true;
+            var dv = PresentationSource.FromVisual(this).CompositionTarget.TransformFromDevice.Transform(delta);
+            Left += dv.X;
+            Top += dv.Y;
+            pointer = p;
+        };
+        MouseLeftButtonUp += (s, e) => { if (!down) return; down = false; ReleaseMouseCapture(); if (moving) { KeepVisible(); Save(); } else Quota(); };
+        LostMouseCapture += (s, e) => down = false;
+        MouseWheel += (s, e) => { Resize(Math.Max(0, Math.Min(3, pref.Size + (e.Delta > 0 ? 1 : -1)))); };
+        Loaded += (s, e) =>
+        {
+            if (testing)
+                return;
+            InitTray();
+            TryLook();
+            MonitorTasks();
+            CompositionTarget.Rendering += Tick;
+            IsVisibleChanged += (s2, e2) => { MonitorTasks(); CompositionTarget.Rendering -= Tick; if (IsVisible) { previous = -1; CompositionTarget.Rendering += Tick; } };
+            int start = pref.Mode == 1 ? pref.Last : pref.Mode == 2 ? 4 : 18;
+            Select(start, false);
+            Say("单击查额度  ·  右键选动作", 6);
+        };
+        Closed += (s, e) => { taskLine.Watch(false); CompositionTarget.Rendering -= Tick; cancel.Cancel(); if (tray != null) { tray.Visible = false; tray.Dispose(); } Save(); };
+    }
+    public void InitTray()
+    {
+        var m = new Forms.ContextMenuStrip();
+        m.Items.Add("霜翎  ·  动作册", null, (s, e) => OpenMenu());
+        m.Items.Add("查看 Codex 额度", null, (s, e) => { ShowPet(); Quota(); });
+        m.Items.Add("暂停 / 继续", null, (s, e) => Pause());
+        m.Items.Add("移回主屏", null, (s, e) => { Home(); ShowPet(); Save(); });
+        m.Items.Add("隐藏 / 显示", null, (s, e) => { if (IsVisible) Hide(); else ShowPet(); });
+        m.Items.Add("退出霜翎", null, (s, e) => Close());
+        tray = new Forms.NotifyIcon { Text = "霜翎  ·  右键打开动作册", Icon = System.Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location), ContextMenuStrip = m, Visible = true };
+        tray.MouseClick += (s, e) => { if (e.Button == Forms.MouseButtons.Left) OpenMenu(); };
+    }
+    public void Home()
+    {
+        var w = SystemParameters.WorkArea;
+        Left = w.Right - Width - 18;
+        Top = w.Bottom - Height - 9;
+    }
+    public void ShowPet()
+    {
+        if (!IsVisible)
+            Show();
+        KeepVisible();
+    }
+    public Rect Monitor()
+    {
+        if (!IsLoaded)
+            return SystemParameters.WorkArea;
+        var m = PresentationSource.FromVisual(this).CompositionTarget.TransformFromDevice;
+        var area = Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle).WorkingArea;
+        return new Rect(m.Transform(new Point(area.Left, area.Top)), m.Transform(new Point(area.Right, area.Bottom)));
+    }
+    public void KeepVisible()
+    {
+        Rect a = Monitor();
+        Left = Math.Max(a.Left, Math.Min(Left, a.Right - Width));
+        Top = Math.Max(a.Top, Math.Min(Top, a.Bottom - Height));
+    }
+    public void MonitorTasks()
+    {
+        taskLine.Watch(!testing && pref.ShowTask && IsVisible);
+    }
+    void Dimensions()
+    {
+        double k = sizes[pref.Size];
+        portrait.Width = 320 * k;
+        portrait.Height = 396 * k;
+        Width = ((Grid)Content).Width = Math.Max(316, portrait.Width);
+        Height = ((Grid)Content).Height = portrait.Height + Math.Max(54, 134 - 68 * k);
+        PositionCaption();
+    }
+    private void PositionCaption()
+    {
+        // Reserve space above the highest point of the animation, including the hop.
+        int height = id == 8 ? 180 : id == 6 ? 237 : id == 11 ? 233 : id == 12 ? 230 : id == 24 ? 225 : id == 17 ? 301 : id == 27 ? 280 : 273;
+        messages.Margin = new Thickness(0, 0, 0, (height + 17) * sizes[pref.Size] + 8);
+    }
+    public void Resize(int size)
+    {
+        double x = Left + Width / 2, y = Top + Height;
+        pref.Size = size;
+        Dimensions();
+        Left = x - Width / 2;
+        Top = y - Height;
+        KeepVisible();
+        Save();
+    }
+    public void Save()
+    {
+        if (testing)
+            return;
+        pref.X = Left;
+        pref.Y = Top;
+        pref.Save();
+    }
+    public void Say(string s, double seconds = 2.7)
+    {
+        label.Text = s;
+        toast.Visibility = Visibility.Visible;
+        toast.Opacity = 1;
+        toastUntil = real.Elapsed.TotalSeconds + seconds;
+    }
+    public async void Quota()
+    {
+        if (requesting)
+            return;
+        requesting = true;
+        Say("正在查询 Codex 额度…", 18);
+        try
+        {
+            string result = await Task.Run(() => Usage.Read());
+            Say(result, 14);
+        }
+        catch { Say("暂时查不到额度，请检查 Codex 登录和网络。", 6); }
+        finally { requesting = false; }
+    }
+    public void OpenMenu()
+    {
+        ShowPet();
+        if (gallery != null && gallery.IsVisible)
+        {
+            gallery.Activate();
+            return;
+        }
+        gallery = new Gallery(this);
+        gallery.Owner = this;
+        gallery.Show();
+        gallery.Activate();
+    }
+    public void Pause()
+    {
+        paused = !paused;
+        if (!paused)
+            previous = -1;
+        Say(paused ? "已暂停" : "继续陪你。", 1.5);
+        Refresh();
+    }
+    public void Play(int n)
+    {
+        pref.Mode = 1;
+        pref.Last = n;
+        paused = false;
+        Select(n, true);
+        Save();
+    }
+    public void Mode(int n)
+    {
+        pref.Mode = n;
+        paused = false;
+        int next = n == 0 ? Automatic() : n == 1 ? (desired > 0 ? desired : 18) : 4;
+        if (n == 1)
+            pref.Last = next;
+        Select(next, false);
+        Save();
+    }
+    int Automatic()
+    {
+        var now = DateTime.Now;
+        int[] pick = Actions.Plan(now.Hour * 60 + now.Minute);
+        if (id == 18 && elapsed >= 4.0)
+            return pick[0];
+        int n = pick[random.Next(pick.Length)];
+        for (int i = 0; i < 10 && n == id; i++)
+            n = pick[random.Next(pick.Length)];
+        return n;
+    }
+    public void Refresh()
+    {
+        if (gallery != null && gallery.IsVisible)
+            gallery.Refresh();
+    }
+    public async void Select(int n, bool talk)
+    {
+        int key = ++requestId;
+        cancel.Cancel();
+        cancel.Dispose();
+        cancel = new CancellationTokenSource();
+        var token = cancel.Token;
+        desired = n;
+        Refresh();
+        try
+        {
+            var fresh = (n == id && clip != null) ? clip : await Task.Run(() => Actions.Load(n, token), token);
+            if (token.IsCancellationRequested || requestId != key)
+                return;
+            previousImage.Source = figure.Source;
+            previousImage.RenderTransform = shift.Clone();
+            previousImage.Opacity = previousImage.Source == null ? 0 : 1;
+            clip = fresh;
+            id = n;
+            PositionCaption();
+            t = elapsed = 0;
+            previous = -1;
+            figure.Source = clip[0];
+            transition = previousImage.Source == null ? -1 : 0;
+            figure.Opacity = transition < 0 ? 1 : 0;
+            deadline = pref.Mode == 2 ? Actions.Length(n) * Math.Ceiling(3.5 / Actions.Length(n)) : n == 8 ? 55 : n == 18 ? 4.3 : random.Next(13, 26);
+            if (talk && !requesting)
+                Say(lines[n]);
+            Refresh();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception) { if (!token.IsCancellationRequested) { desired = id; Say("这套动作没有加载成功，请重新选择。"); } }
+    }
+    public void Tick(object sender, EventArgs args)
+    {
+        double now = real.Elapsed.TotalSeconds;
+        if (toast.Visibility == Visibility.Visible)
+        {
+            if (now >= toastUntil)
+                toast.Visibility = Visibility.Collapsed;
+            else
+                toast.Opacity = Math.Min(1, 4 * (toastUntil - now));
+        }
+        double dt = previous < 0 ? 0 : Math.Min(.08, now - previous);
+        previous = now;
+        if (clip == null || !IsVisible)
+            return;
+        if (paused)
+        {
+            if (transition >= 0)
+            {
+                previousImage.Source = null;
+                transition = -1;
+                figure.Opacity = 1;
+            }
+            return;
+        }
+        if (transition >= 0)
+        {
+            transition += dt;
+            // An opacity dip prevents a double face while changing outfits.
+            var a = Math.Min(1, transition / .265);
+            a = a * a * (3 - 2 * a);
+            previousImage.Opacity = Math.Max(0, 1 - a * 1.09);
+            figure.Opacity = Math.Max(0, 1 - (1 - a) * 1.09);
+            if (a >= 1)
+            {
+                previousImage.Source = null;
+                transition = -1;
+            }
+        }
+        t += dt * rates[pref.Rate];
+        elapsed += dt;
+        frames++;
+        double duration = Actions.Length(id);
+        if (desired == id && pref.Mode != 1 && (pref.Mode == 2 ? t >= deadline : elapsed >= deadline))
+        {
+            int next = pref.Mode == 0 ? Automatic() : Actions.Order[(Array.IndexOf(Actions.Order, id) + 1) % 29];
+            if (next == id)
+            {
+                elapsed = t = 0;
+            }
+            else
+                Select(next, false);
+        }
+        double f = Actions.Position(id, t);
+        int ix = (int)Math.Round(f);
+        var frame = clip[ix];
+        if (id == 30 && pref.Gaze && looks != null && !moving)
+        {
+            Point pos = Mouse.GetPosition(this);
+            double x = pos.X - Width * .5, y = pos.Y - (Height - portrait.Height * .5), d = Math.Sqrt(x * x + y * y);
+            if (d > portrait.Width * .23 && d < portrait.Width * 2.4)
+            {
+                double target = (Math.Atan2(x, -y) * 8 / Math.PI + 16) % 16;
+                if (gaze < 0)
+                    gaze = target;
+                double diff = (target - gaze + 24) % 16 - 8;
+                gaze = (gaze + diff * (1 - Math.Exp(-dt * 13)) + 16) % 16;
+                frame = looks[((int)Math.Round(gaze) + 16) % 16];
+            }
+            else
+                gaze = -1;
+        }
+        if (!ReferenceEquals(figure.Source, frame))
+        {
+            figure.Source = frame;
+            changes++;
+        }
+        Move(id, t, duration, f, shift, fx, pref.Effects);
+    }
+    public static void Move(int id, double t, double duration, double f, TranslateTransform shift, SpriteFX fx, bool particles)
+    {
+        double p = t % duration / duration, angle = p * Math.PI * 2;
+        shift.X = 0;
+        shift.Y = 0;
+        if (id == 17)
+        {
+            double u = Math.Max(0, Math.Min(1, (t % duration - .63) / .64));
+            shift.Y = -43 * 4 * u * (1 - u);
+        }
+        if (id == 27)
+        {
+            shift.Y = -20 + 12 * Math.Sin(angle - .85);
+            shift.X = 5 * Math.Sin(t * 2.4);
+        }
+        if (id == 10)
+        {
+            shift.Y = -4 * Math.Pow(Math.Sin(angle), 2);
+            shift.X = 6 * Math.Sin(t * 2.8);
+        }
+        if (id == 25)
+        {
+            shift.X = 10 * Math.Sin(angle);
+            shift.Y = -3 * Math.Pow(Math.Sin(angle), 2);
+        }
+        if (id == 23)
+            shift.Y = -3 * Math.Pow(Math.Sin(3 * angle), 2);
+        if (id == 26)
+            shift.Y = -5 * Math.Pow(f / 120, 2);
+        fx.Render(particles ? id : 0, t, angle, f, shift.X, shift.Y);
+    }
+    public void TryLook()
+    {
+        if (looks == null)
+            looks = Actions.Load(31, CancellationToken.None);
+    }
+}
