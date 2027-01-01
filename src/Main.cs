@@ -12,7 +12,7 @@ using System.Linq;
 using System.Windows.Threading;
 using System.Collections.Generic;
 [assembly: AssemblyTitle("霜翎 · 桌面伙伴")]
-[assembly: AssemblyVersion("3.0.0.0")]
+[assembly: AssemblyVersion("3.1.0.0")]
 [assembly: AssemblyProduct("霜翎 · 桌面伙伴")]
 class Program
 {
@@ -79,12 +79,16 @@ class Program
                 Audit();
                 return 0;
             }
-            if (args.Length == 1 && args[0] == "--task-test")
+            if (args.Length == 1 && (args[0] == "--task-test" || args[0] == "--tasks-test"))
             {
                 var feed = new TaskFeed();
-                var item = feed.Current();
+                var items = feed.Current();
+                var item = items == null ? null : items.FirstOrDefault();
                 Directory.CreateDirectory("qa");
-                File.WriteAllText("qa/task-test.txt", item == null ? "idle" : item.State + " / length " + item.Title.Length);
+                string result = items == null ? "offline" : item == null ? "idle" : item.State + " / length " + item.Title.Length;
+                if (args[0] == "--tasks-test" && item != null)
+                    result = string.Join("\n", items.Select(t => t.State + " / length " + t.Title.Length + " / " + t.Elapsed(DateTime.UtcNow) + " / " + t.Stage));
+                File.WriteAllText("qa/task-test.txt", result);
                 return 0;
             }
             if (args.Length == 1 && args[0] == "--quota-test")

@@ -6,6 +6,7 @@ from pathlib import Path
 import sqlite3
 import subprocess
 import tempfile
+import time
 
 APP = Path(__file__).resolve().parents[1] / "bin" / "Shuangling-Life.exe"
 with tempfile.TemporaryDirectory() as td:
@@ -18,19 +19,24 @@ with tempfile.TemporaryDirectory() as td:
         db.execute("INSERT INTO threads VALUES(?,?,0,'vscode',1)", (str(log), "标题测试"))
     db.close()
 
-    def check(expected):
-        subprocess.run([str(APP), "--task-test"], cwd=td, env=dict(os.environ, CODEX_HOME=td),
+    def run(flag="--task-test"):
+        subprocess.run([str(APP), flag], cwd=td, env=dict(os.environ, CODEX_HOME=td),
                        check=True, timeout=15)
-        text = (root / "qa" / "task-test.txt").read_text(encoding="utf-8-sig")
+        return (root / "qa" / "task-test.txt").read_text(encoding="utf-8-sig")
+
+    def check(expected):
+        text = run()
         assert text == expected, (expected, text)
 
-    def event(kind, age=0):
+    def event(kind, age=0, path=log, category="event_msg"):
         now = datetime.datetime.now(datetime.timezone.utc)
         at = (now - datetime.timedelta(seconds=age)).isoformat()
-        e = {"timestamp": at, "type": "event_msg", "payload": {"type": kind}}
-        with log.open("a", encoding="utf8") as out:
+        e = {"timestamp": at, "ordinal": 23, "type": category, "payload": {"type": kind}}
+        with path.open("a", encoding="utf8") as out:
             out.write(json.dumps(e, separators=(",", ":")) + "\n")
 
+    check("offline")
+    log.touch()
     check("idle")
     for event_name, state in [("task_started","进行中"), ("request_user_input","等待回应"),
                               ("user_input_response","进行中"), ("task_complete","已完成"),
@@ -44,4 +50,27 @@ with tempfile.TemporaryDirectory() as td:
     with log.open("ab") as out:
         out.write(b'{"type":"other","data":"' + b'x'*150000 + b'"}\n')
     check("进行中 / length 4")
+    event("task_started", 1300)
+    check("idle")
+    # A Windows writer can keep mtime far behind the event stream.
+    event("custom_tool_call", 2, category="response_item")
+    stale = time.time() - 6 * 3600
+    os.utime(log, (stale, stale))
+    check("进行中 / length 4")
+    other = sessions / "rollout-extra.jsonl"
+    with sqlite3.connect(root / "state_5.sqlite") as db:
+        db.execute("INSERT INTO threads VALUES(?,?,0,'vscode',2)", (str(other), "另一项"))
+    db.close()
+    event("task_started", 128, other)
+    event("request_user_input", 86, other)
+    result = run("--tasks-test").splitlines()
+    assert len(result) == 2 and result[0].startswith("等待回应 / length 3 / 02:"), result
+    assert result[1].startswith("进行中 / length 4 / 21:") and result[1].endswith("调用工具"), result
+    event("user_input_response", 1, other)
+    event("custom_tool_call_output", path=other, category="response_item")
+    assert run("--tasks-test").startswith("进行中 / length 3 / 02:"), "timer should continue after user input"
+    event("task_complete", path=other)
+    check("进行中 / length 4")
+    event("task_complete")
+    check("已完成 / length 4")
     print("Task status fixtures passed.")

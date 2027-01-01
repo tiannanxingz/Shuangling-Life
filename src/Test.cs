@@ -33,7 +33,10 @@ static class Test
                     w.WriteLine("Flight: " + (h.frames - a) + " callbacks " + (h.changes - b) + " pose changes in " + sw.ElapsedMilliseconds + " ms");
                     h.Play(11);
                     await Task.Delay(400);
-                    h.taskLine.Display(new TaskFeed.Item { Title = "整理本周的项目进度", State = "进行中" });
+                    var now = DateTime.UtcNow;
+                    var one = new TaskFeed.Item { Title = "整理本周的项目进度", State = "进行中", Stage = "处理结果", Since = now.AddMinutes(-3), Changed = now };
+                    var two = new TaskFeed.Item { Title = "检查桌面伙伴的动作和显示效果", State = "等待回应", Since = now.AddMinutes(-8), Changed = now };
+                    h.taskLine.Display(one, two);
                     h.Say("Codex  ·  剩余额度\n示例数据  ·  每周余 80%", 1);
                     await Task.Delay(540);
                     for (int test = 0; test < 2; test++)
@@ -46,7 +49,30 @@ static class Test
                             png.Save(file);
                         await Task.Delay(720);
                     }
+                    h.Resize(0);
+                    h.taskLine.Display(one, two);
+                    for (int i = 0; i < 7; i++)
+                        h.taskLine.Advance();
+                    var tooltip = (System.Windows.Controls.ToolTip)h.taskLine.ToolTip;
+                    tooltip.PlacementTarget = h.taskLine;
+                    tooltip.IsOpen = true;
+                    await Task.Delay(240);
+                    if (tooltip.ActualHeight < 90 || h.taskLine.ActualWidth > h.Width)
+                        throw new Exception("task list layout");
+                    w.WriteLine("task list " + tooltip.ActualWidth + " x " + tooltip.ActualHeight);
+                    var detail = (FrameworkElement)tooltip.Content;
+                    var bitmap = new RenderTargetBitmap((int)Math.Ceiling(detail.ActualWidth*2), (int)Math.Ceiling(detail.ActualHeight*2), 192, 192, PixelFormats.Pbgra32);
+                    bitmap.Render(detail);
+                    var encoder = new PngBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                    using (var file = File.Create("qa/preview-tasks.png"))
+                        encoder.Save(file);
+                    tooltip.IsOpen = false;
+                    h.Resize(1);
                     h.taskLine.Display(new TaskFeed.Item { Title = "示例", State = "已完成" });
+                    h.taskLine.Display();
+                    if (h.taskLine.Visibility != Visibility.Visible)
+                        throw new Exception("idle status");
                     h.taskLine.Watch(false);
                     if (h.taskLine.Visibility != Visibility.Collapsed)
                         throw new Exception("privacy");

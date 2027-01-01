@@ -154,7 +154,7 @@ class Hero : Window
             IsVisibleChanged += (s2, e2) => { MonitorTasks(); CompositionTarget.Rendering -= Tick; if (IsVisible) { previous = -1; CompositionTarget.Rendering += Tick; } };
             int start = pref.Mode == 1 ? pref.Last : pref.Mode == 2 ? 4 : 18;
             Select(start, false);
-            Say("单击查额度  ·  右键选动作", 6);
+            Say(pref.ShowTask ? "悬停任务条看进度  ·  单击查额度" : "单击查额度  ·  右键选动作", 6);
         };
         Closed += (s, e) => { taskLine.Watch(false); CompositionTarget.Rendering -= Tick; cancel.Cancel(); if (tray != null) { tray.Visible = false; tray.Dispose(); } Save(); };
     }

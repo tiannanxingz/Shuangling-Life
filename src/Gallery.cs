@@ -193,7 +193,7 @@ class Gallery : Window
             options("魔法与飘雪", new[] { "关闭", "开启" }, pet.pref.Effects ? 1 : 0, n => pet.pref.Effects = n == 1);
             options("待机时转头", new[] { "关闭", "开启" }, pet.pref.Gaze ? 1 : 0, n => pet.pref.Gaze = n == 1);
             options("任务标题", new[] { "隐藏", "显示" }, pet.pref.ShowTask ? 1 : 0, n => { pet.pref.ShowTask = n == 1; pet.MonitorTasks(); });
-            var detail = Txt("任务标题取自本机 Codex。共享屏幕时可隐藏。", 11, Muted);
+            var detail = Txt("悬停任务条可看全部进度，分享屏幕时可隐藏。", 11, Muted);
             detail.LineHeight = 22;
             detail.Margin = new Thickness(0, 4, 0, 0);
             lines.Children.Add(detail);
