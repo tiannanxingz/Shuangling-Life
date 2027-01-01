@@ -1,0 +1,12 @@
+/work/
+/outputs/
+/qa/
+/bin/
+*.user
+*.exe
+*.pdb
+*.log
+*.zip
+.vs/
+.vscode/
+.env*
