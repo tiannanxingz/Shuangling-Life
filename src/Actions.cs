@@ -83,27 +83,6 @@ static class Actions
             n += p[j];
         return n;
     }
-    public static double Position(int id, double time)
-    {
-        double[] p = Paths[id];
-        double d = Length(id);
-        double t = time % d, prev = 0;
-        for (int j = 0; j < p.Length; j += 2)
-        {
-            double frame = p[j], dur = p[j + 1];
-            if (t <= dur)
-            {
-                var f = t / dur;
-                double ease = id == 10 || id == 25 || id == 27 ? .08 : .43;
-                if ((id == 4 || id == 12 || id == 17 || id == 18) && Math.Abs(prev - frame) > 0)
-                    ease = .72;
-                return prev + (frame - prev) * f * (1 + ease * ((3 - 2 * f) * f - 1));
-            }
-            prev = frame;
-            t -= dur;
-        }
-        return 0;
-    }
     public static BitmapSource Decode(byte[] bytes, int small = 0)
     {
         var b = new BitmapImage();
@@ -126,25 +105,21 @@ static class Actions
             throw new FileNotFoundException(id.ToString());
         return s;
     }
-    public static BitmapSource[] Load(int id, CancellationToken ct)
+    public static int[][] LoadPixels(int id, CancellationToken ct)
     {
         using (var reader = new BinaryReader(Data(id)))
         {
             int n = reader.ReadInt32();
-            var pack = new BitmapSource[n];
-            byte[] px = null;
+            var pack = new int[n][];
             for (int i = 0; i < n; i++)
             {
                 ct.ThrowIfCancellationRequested();
                 var b = Decode(reader.ReadBytes(reader.ReadInt32()));
                 var format = new FormatConvertedBitmap(b, PixelFormats.Pbgra32, null, 0);
                 int w = b.PixelWidth, h = b.PixelHeight;
-                if (px == null || px.Length != w * h * 4)
-                    px = new byte[w * h * 4];
-                format.CopyPixels(px, w * 4, 0);
-                var ready = BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, px, w * 4);
-                ready.Freeze();
-                pack[i] = ready;
+                if (w != 288 || h != 320) throw new InvalidDataException("Unexpected frame dimensions");
+                pack[i] = new int[w * h];
+                format.CopyPixels(pack[i], w * 4, 0);
             }
             return pack;
         }

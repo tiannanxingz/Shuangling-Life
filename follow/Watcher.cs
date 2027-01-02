@@ -4,7 +4,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-[assembly: System.Reflection.AssemblyVersion("4.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("4.1.0.0")]
 [assembly: System.Reflection.AssemblyTitle("霜翎 · 应用跟随")]
 [assembly: System.Reflection.AssemblyProduct("霜翎 · 应用跟随")]
 

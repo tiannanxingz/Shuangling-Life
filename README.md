@@ -4,12 +4,18 @@
 
 | 版本 | Windows x64 单文件下载 | 单击霜翎 |
 | --- | --- | --- |
-| DeepSeek Harness 专版 | [Shuangling-Harness.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.0.0/Shuangling-Harness.exe) | 查看小鲸鱼组件上次记录的余额及时间 |
-| Codex 版 | [Shuangling-Life.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.0.0/Shuangling-Life.exe) | 查询 Codex 剩余额度和重置时间 |
+| DeepSeek Harness 专版 | [Shuangling-Harness.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.1.0/Shuangling-Harness.exe) | 查看小鲸鱼组件上次记录的余额及时间 |
+| Codex 版 | [Shuangling-Life.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.1.0/Shuangling-Life.exe) | 查询 Codex 剩余额度和重置时间 |
 
 [查看版本记录与校验值](https://github.com/tiannanxingz/Shuangling-Life/releases)
 
-## 4.0 · 霜翎的一天
+## 4.1 · 动作更连贯
+
+保留原有的 29 套动作和待机。程序会测量相邻画面变化量，给变化大的部分多分一点时间。每次刷新时按当前进度混合相邻画面，以减少慢动作停顿和快速跳变。朝同一方向运动时会平滑地经过中间姿势，休息时会有轻微呼吸起伏。鼠标停在两个视线方向之间时，霜翎会保持当前朝向。
+
+[观看 4.0 和 4.1 的并排对比](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.1.0/Shuangling-Motion.mp4) · 约 18 秒，120 帧/秒。使用相同的动作素材，以正常速度回放阅读、工作、飞行、跳舞和睡觉。视频展示动作算法，实际显示仍受显示器、系统负载和播放器限制。
+
+## 霜翎的一天
 
 **双击桌面上的霜翎**，可以看到她正在做什么、心情如何、在想什么，以及精力、饱腹、困意、好奇和熟悉五项数值。点「摸摸头」「投喂」「一起玩」就能和她互动。也可以把鼠标放在她头顶，不按键，轻轻左右来回划一下。单击会等系统的双击时间过去再查额度。
 
@@ -25,7 +31,7 @@
 
 ### 跟随应用启停
 
-下载 [ChatGPT / Codex 版](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.0.0/Shuangling-Life.exe) 或 [DeepSeek Harness 版](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.0.0/Shuangling-Harness.exe)，将程序放在固定位置。首次打开后，右键 Windows 通知区域的霜翎图标，勾选「跟随 ChatGPT 启停」或「跟随 DeepSeek Harness 启停」。两个开关互相独立。
+下载 [ChatGPT / Codex 版](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.1.0/Shuangling-Life.exe) 或 [DeepSeek Harness 版](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.1.0/Shuangling-Harness.exe)，将程序放在固定位置。首次打开后，右键 Windows 通知区域的霜翎图标，勾选「跟随 ChatGPT 启停」或「跟随 DeepSeek Harness 启停」。两个开关互相独立。
 
 - 对应的桌面应用打开时，霜翎自动出现。最小化时保留，最后一个主窗口关闭或收进托盘约 3 秒后退出。网页标签和后台命令行进程不会触发跟随。
 - 手动退出霜翎后，本次会话不会反复启动她。下次关闭并重新打开对应应用时恢复。若正在编辑语音设置，桌宠先隐藏，编辑窗口关闭后再退出。
@@ -34,7 +40,7 @@
 
 ### 语音设置
 
-只想写台词时，下载并打开 [Shuangling-Voice.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v3.3.0-preview/Shuangling-Voice.exe) 即可。这个小工具不会启动桌宠、Codex 或 Harness。两个 4.0 桌宠程序也内置了同一个窗口。右键霜翎，点动作册顶部的扬声器图标，或从托盘菜单选择「语音设置」。
+只想写台词时，下载并打开 [Shuangling-Voice.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v3.3.0-preview/Shuangling-Voice.exe) 即可。这个小工具不会启动桌宠、Codex 或 Harness。两个桌宠程序也内置了同一个窗口。右键霜翎，点动作册顶部的扬声器图标，或从托盘菜单选择「语音设置」。
 
 <p align="center"><img src="docs/voice.png" width="370" alt="霜翎的语音设置窗口，包含动作姿势、台词编辑框和配音清单"></p>
 
@@ -122,7 +128,7 @@
 
 Harness 首次构建会从 NuGet 恢复 `dependencies.csv` 中固定版本的解压库和依赖，校验 SHA-256 后嵌入程序。运行时无需安装这些库。详见 [第三方声明](THIRD-PARTY-NOTICES.txt)。
 
-构建 ChatGPT / Codex 版时自动运行生物钟、状态保存、互动、任务切换和动作恢复测试。使用模拟任务和临时数据，状态窗口预览会生成到 `qa/life.png`。
+构建 ChatGPT / Codex 版时自动运行生物钟、状态保存、互动、任务切换和动作恢复测试。使用模拟任务和临时数据，状态窗口预览会生成到 `qa/life.png`。另会在 60 Hz 和 200 Hz 下模拟播放全部 30 段动画，检查透明通道、循环衔接、重复画面比例和慢动作的跳变。各段逐帧抽样结果见 `qa/motion-test.csv`，统计只覆盖角色图像，不含特效、呼吸变换和鼠标视线跟随。
 
 构建独立语音设置工具时只提取 29 张动作预览帧。构建脚本会在临时配置上测试台词切换、保存、恢复和并发编辑，生成的窗口截图位于 `qa/`。测试不会启动桌宠。
 

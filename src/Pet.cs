@@ -57,7 +57,9 @@ partial class Hero : Window
     public Stopwatch real = Stopwatch.StartNew();
     static readonly Random random = new Random();
     double t, elapsed, transition = -1, previous = -1, deadline, toastUntil;
-    bool moving, down, requesting; double gaze = -1;
+    bool moving, down, requesting;
+    readonly GazeTrack gaze = new GazeTrack();
+    readonly MotionClock motionClock = new MotionClock();
     int requestId;
     Image figure = new Image(), previousImage = new Image();
     SpriteFX fx = new SpriteFX();
@@ -66,7 +68,10 @@ partial class Hero : Window
     Grid portrait; StackPanel messages;
     Border toast;
     TextBlock label;
-    BitmapSource[] clip, looks;
+    MotionClip clip, looks;
+    MotionSurface surface;
+    readonly ScaleTransform breath = new ScaleTransform(1, 1, 144, 302);
+    double breathingTime;
     Gallery gallery;
     VoiceWindow voice;
     bool closingWithHost;
@@ -92,7 +97,7 @@ partial class Hero : Window
             img.Width = 288;
             img.Height = 320;
             img.Stretch = Stretch.Fill;
-            img.RenderTransform = shift;
+            img.RenderTransform = new TransformGroup { Children = { breath, shift } };
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
             canvas.Children.Add(img);
             Canvas.SetLeft(img, 16);
@@ -373,11 +378,11 @@ partial class Hero : Window
         Refresh();
         try
         {
-            var fresh = (n == id && clip != null) ? clip : await Task.Run(() => Actions.Load(n, token), token);
+            var fresh = (n == id && clip != null) ? clip : await Task.Run(() => new MotionClip(n, token), token);
             if (token.IsCancellationRequested || requestId != key)
                 return;
             previousImage.Source = figure.Source;
-            previousImage.RenderTransform = shift.Clone();
+            previousImage.RenderTransform = figure.RenderTransform.CloneCurrentValue();
             previousImage.Opacity = previousImage.Source == null ? 0 : 1;
             clip = fresh;
             id = n;
@@ -387,7 +392,10 @@ partial class Hero : Window
             if (resume == null && pref.Mode == 0 && focus == WorkState.Free && !reacting)
                 life?.Begin(n);
             previous = -1;
-            figure.Source = clip[(int)Math.Round(Actions.Position(id, t))];
+            gaze.Reset();
+            surface = new MotionSurface();
+            surface.Present(clip, clip.Position(t));
+            figure.Source = surface.Image;
             transition = previousImage.Source == null ? -1 : 0;
             figure.Opacity = transition < 0 ? 1 : 0;
             deadline = pref.Mode == 2 ? Actions.Length(n) * Math.Ceiling(3.5 / Actions.Length(n)) : n == 8 ? 55 : n == 18 ? 4.3 : random.Next(13, 26);
@@ -411,6 +419,7 @@ partial class Hero : Window
                 toast.Opacity = Math.Min(1, 4 * (toastUntil - now));
         }
         double dt = previous < 0 ? 0 : Math.Min(.08, now - previous);
+        if (previous < 0) motionClock.Reset();
         previous = now;
         if (clip == null || !IsVisible)
             return;
@@ -438,14 +447,18 @@ partial class Hero : Window
                 transition = -1;
             }
         }
-        t += dt * rates[pref.Rate];
+        // Spread the motion after a missed refresh over subsequent frames.
+        // Never try to catch up an entire stall in a single presentation.
+        double advance = motionClock.Advance(dt);
+        t += advance * rates[pref.Rate];
+        breathingTime += advance;
         elapsed += dt;
         frames++;
-        double duration = Actions.Length(id);
         StepActivity();
-        double f = Actions.Position(id, t);
-        int ix = (int)Math.Round(f);
-        var frame = clip[ix];
+        double duration = Actions.Length(id);
+        double f = clip.Position(t);
+        var source = clip;
+        double sample = f;
         if (id == 30 && pref.Gaze && looks != null && !moving)
         {
             Point pos = Mouse.GetPosition(this);
@@ -453,21 +466,19 @@ partial class Hero : Window
             if (d > portrait.Width * .23 && d < portrait.Width * 2.4)
             {
                 double target = (Math.Atan2(x, -y) * 8 / Math.PI + 16) % 16;
-                if (gaze < 0)
-                    gaze = target;
-                double diff = (target - gaze + 24) % 16 - 8;
-                gaze = (gaze + diff * (1 - Math.Exp(-dt * 13)) + 16) % 16;
-                frame = looks[((int)Math.Round(gaze) + 16) % 16];
+                source = looks;
+                sample = gaze.Aim(target, advance);
             }
             else
-                gaze = -1;
+                gaze.Reset();
         }
-        if (!ReferenceEquals(figure.Source, frame))
-        {
-            figure.Source = frame;
-            if (panel != null) panel.Portrait.Source = frame;
-            changes++;
-        }
+        if (surface.Present(source, sample)) changes++;
+        // Keep the feet grounded during rests. The breath is independent of the
+        // clip loop and playback rate, with a longer exhale when asleep.
+        bool asleep = id == 6 || id == 8;
+        double phase = breathingTime * (asleep ? 1.42 : 1.89);
+        double amplitude = asleep ? .009 : id == 27 || id == 25 || id == 17 ? .001 : .0045;
+        breath.ScaleY = 1 + amplitude * (Math.Sin(phase) + .13 * Math.Sin(phase * 2));
         Move(id, t, duration, f, shift, fx, pref.Effects);
     }
     public static void Move(int id, double t, double duration, double f, TranslateTransform shift, SpriteFX fx, bool particles)
@@ -504,6 +515,6 @@ partial class Hero : Window
     public void TryLook()
     {
         if (looks == null)
-            looks = Actions.Load(31, CancellationToken.None);
+            looks = new MotionClip(31, CancellationToken.None);
     }
 }

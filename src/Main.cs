@@ -48,16 +48,16 @@ class Program
             foreach (int id in Actions.Order.Concat(new[] { 30 }))
             {
                 var start = Stopwatch.StartNew();
-                var clip = Actions.Load(id, CancellationToken.None);
-                int count = clip.Length;
+                var clip = new MotionClip(id, CancellationToken.None);
+                int count = clip.Pixels.Length;
                 total += count;
                 var diff = new HashSet<int>();
                 double length = Actions.Length(id);
                 for (double t = 0; t < length; t += 1.0 / 60)
                 {
-                    int pos = (int)Math.Round(Actions.Position(id, t));
+                    int pos = (int)Math.Round(clip.Position(t));
                     diff.Add(pos);
-                    if (clip[pos].PixelWidth != 288 || clip[pos].PixelHeight != 320)
+                    if (clip.Pixels[pos].Length != 288 * 320)
                         throw new Exception("size");
                 }
                 report.WriteLine("{0} {1} {2} distinct indices at 60Hz={3}, loop {4:F2}s, decode {5}ms", id, Actions.Name[id], count, diff.Count, length, start.ElapsedMilliseconds);

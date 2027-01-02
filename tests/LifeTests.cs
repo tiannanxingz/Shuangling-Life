@@ -185,6 +185,7 @@ static class LifeTests
     {
         try
         {
+            MotionTests.Run();
             Model();
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             Render();
