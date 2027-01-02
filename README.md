@@ -4,10 +4,27 @@
 
 | 版本 | Windows x64 单文件下载 | 单击霜翎 |
 | --- | --- | --- |
-| DeepSeek Harness 专版 | [Shuangling-Harness.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.2.0/Shuangling-Harness.exe) | 查看小鲸鱼组件上次记录的余额及时间 |
-| Codex 版 | [Shuangling-Life.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.2.0/Shuangling-Life.exe) | 查询 Codex 剩余额度和重置时间 |
+| DeepSeek Harness 专版 | [Shuangling-Harness.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.3.0/Shuangling-Harness.exe) | 查看小鲸鱼组件上次记录的余额及时间 |
+| Codex 版 | [Shuangling-Life.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.3.0/Shuangling-Life.exe) | 查询 Codex 剩余额度和重置时间 |
 
 [查看版本记录与校验值](https://github.com/tiannanxingz/Shuangling-Life/releases)
+
+## 4.3 · 放大后看清表情和发丝
+
+[看六组超大档动画对比](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.3.0/Shuangling-4.3.mp4) · 左侧为 4.2，右侧为 4.3。视频用两版动画程序按相同显示尺寸离线渲染，覆盖待机、转头、工作、比心、飞行和睡觉。视频每秒 120 帧，实际桌面帧率随设备和负载变化。
+
+**把鼠标移到霜翎身上，向上滚动滚轮**就能放大，向下滚动缩小。也可以右键霜翎 → 齿轮 → 角色大小。更新会沿用之前的尺寸、位置和自动作息设置。
+
+[![同一站姿的四档大小，第一排为 4.2，第二排为 4.3](docs/size.png)](docs/size.png)
+
+- 用霜翎自己的原始动作图重新制作 29 套动作和待机，共 2,718 帧。单帧画布从 288 × 320 提高到 432 × 480，桌面上的四档大小保持不变。素材仍是二维动画，原画细节和大幅换姿时的重影仍有局限。
+- 待机时跟随鼠标转头，从 16 个方向姿势扩展到 64 帧。经过正上方时沿较短方向转头。原来的「待机时转头」开关可以单独关闭。
+- 根据窗口大小和屏幕缩放选择显示精度。小尺寸先把相邻四个像素和透明度一起取平均，放大时立即恢复完整画面，暂停和动作衔接时也能调大小。工作和飞行等动作在后台解码，常驻缓存只保留最近两段衔接动作。
+- 两个桌宠版本各约 560 MB，独立语音设置工具约 6 MB。三个文件都可以单独使用。语音工具更新了动作预览，暂未接入声音。
+
+[查看深色背景下的工作动作](docs/detail.png) · [查看 4.3 设置页](docs/preferences.png)
+
+渲染精度与窗口大小分开处理的设计参考了 [VPet 的图形设置](https://github.com/LorisYounger/VPet/blob/main/VPet-Simulator.Core/Graph/GraphCore.cs) 和 [Qt 的高分屏图像说明](https://doc.qt.io/qt-6/highdpi.html)。中间帧在制作阶段使用 [RIFE ncnn Vulkan](https://github.com/nihui/rife-ncnn-vulkan) 生成，用户无需安装这些工具。
 
 ## 4.2 · 动作衔接与自主散步
 
@@ -42,7 +59,7 @@
 
 ### 跟随应用启停
 
-下载 [ChatGPT / Codex 版](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.2.0/Shuangling-Life.exe) 或 [DeepSeek Harness 版](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.2.0/Shuangling-Harness.exe)，将程序放在固定位置。首次打开后，右键 Windows 通知区域的霜翎图标，勾选「跟随 ChatGPT 启停」或「跟随 DeepSeek Harness 启停」。两个开关互相独立。
+下载 [ChatGPT / Codex 版](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.3.0/Shuangling-Life.exe) 或 [DeepSeek Harness 版](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.3.0/Shuangling-Harness.exe)，将程序放在固定位置。首次打开后，右键 Windows 通知区域的霜翎图标，勾选「跟随 ChatGPT 启停」或「跟随 DeepSeek Harness 启停」。两个开关互相独立。
 
 - 对应的桌面应用打开时，霜翎自动出现。最小化时保留，最后一个主窗口关闭或收进托盘约 3 秒后退出。网页标签和后台命令行进程不会触发跟随。
 - 手动退出霜翎后，本次会话不会反复启动她。下次关闭并重新打开对应应用时恢复。若正在编辑语音设置，桌宠先隐藏，编辑窗口关闭后再退出。
@@ -51,7 +68,7 @@
 
 ### 语音设置
 
-只想写台词时，下载并打开 [Shuangling-Voice.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v3.3.0-preview/Shuangling-Voice.exe) 即可。这个小工具不会启动桌宠、Codex 或 Harness。两个桌宠程序也内置了同一个窗口。右键霜翎，点动作册顶部的扬声器图标，或从托盘菜单选择「语音设置」。
+只想写台词时，下载并打开 [Shuangling-Voice.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.3.0/Shuangling-Voice.exe) 即可。这个小工具不会启动桌宠、Codex 或 Harness。两个桌宠程序也内置了同一个窗口。右键霜翎，点动作册顶部的扬声器图标，或从托盘菜单选择「语音设置」。
 
 <p align="center"><img src="docs/voice.png" width="370" alt="霜翎的语音设置窗口，包含动作姿势、台词编辑框和配音清单"></p>
 
@@ -131,7 +148,7 @@
 
 ## 本地构建
 
-使用 Windows x64、.NET Framework 4.8 和 .NET 9 SDK。仓库包含完整播放资源，无需图像生成工具、GPU 模型或 Git LFS。请预留约 1 GB 磁盘空间。
+使用 Windows x64、.NET Framework 4.8 和 .NET 9 SDK。仓库包含完整播放资源，无需图像生成工具、GPU 模型或 Git LFS。建议为完整仓库、动画文件和构建产物预留至少 4 GB 磁盘空间。
 
 1. 克隆本仓库，进入项目目录。
 2. 使用 PowerShell 运行 `./build.ps1 -Harness` 生成 Harness 专版，运行 `./build.ps1` 生成 Codex 版，或运行 `./build.ps1 -Voice` 生成独立语音设置工具。
@@ -139,7 +156,7 @@
 
 Harness 首次构建会从 NuGet 恢复 `dependencies.csv` 中固定版本的解压库和依赖，校验 SHA-256 后嵌入程序。运行时无需安装这些库。详见 [第三方声明](THIRD-PARTY-NOTICES.txt)。
 
-构建 ChatGPT / Codex 版时自动运行生物钟、状态保存、互动、任务切换和动作恢复测试。使用模拟任务和临时数据，状态窗口预览会生成到 `qa/life.png`。另会在 60 Hz 和 200 Hz 下模拟播放全部 30 段动画，检查透明通道、循环衔接、重复画面比例和慢动作的跳变。各段逐帧抽样结果见 `qa/motion-test.csv`，统计只覆盖角色图像，不含特效、呼吸变换和鼠标视线跟随。
+构建 ChatGPT / Codex 版时自动运行生物钟、状态保存、互动、任务切换和动作恢复测试。使用模拟任务和临时数据，状态窗口预览会生成到 `qa/life.png`。还会检查缩放时是否保留暂停画面、透明度平均处理及 64 帧视线环绕，并在 60 Hz 和 200 Hz 下模拟播放全部 30 段动画，检查透明通道、循环衔接、重复画面比例和慢动作的跳变。各段逐帧抽样结果见 `qa/motion-test.csv`，统计只覆盖角色图像，不含特效、呼吸变换和鼠标视线跟随。
 
 构建独立语音设置工具时只提取 29 张动作预览帧。构建脚本会在临时配置上测试台词切换、保存、恢复和并发编辑，生成的窗口截图位于 `qa/`。测试不会启动桌宠。
 
