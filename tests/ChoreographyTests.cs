@@ -8,7 +8,7 @@ partial class Hero
     void FinishGesture()
     {
         if (bridge == null) return;
-        var expected = MotionSurface.Sample(clip.Pixels, clip.Position(t), new int[288*320]);
+        var expected = MotionSurface.Sample(clip.Pixels, clip.Position(t), new int[MotionClip.Width * MotionClip.Height]);
         double initial = t;
         AdvanceBridge(bridge.Length + .01);
         LifeTests.Check(bridge == null && t == initial && surface.Current.SequenceEqual(expected),
@@ -27,6 +27,15 @@ partial class Hero
         AdvanceBridge(.37);
         var held = (int[])surface.Current.Clone();
         Pause();
+        foreach (int size in new[] { 0, 1, 2, 3, 0, 1 })
+        {
+            Resize(size);
+            UpdateDensity(1);
+            LifeTests.Check(surface.Image.PixelWidth == (size == 0 ? 216 : 432), "size-aware detail");
+            UpdateDensity(1.5);
+            LifeTests.Check(surface.Image.PixelWidth == 432, "DPI-aware detail");
+            LifeTests.Check(held.SequenceEqual(surface.Current), "resize preserves transition frame");
+        }
         AdvanceBridge(.2);
         LifeTests.Check(held.SequenceEqual(surface.Current), "pause during handoff");
         Pause();
@@ -117,9 +126,9 @@ static class ChoreographyTests
                 for (int i = 0; i < 40; ++i) body.Advance(.016, .3);
                 var moving = body.Apply(b);
                 LifeTests.Check(!moving.SequenceEqual(b), "secondary motion");
-                for (int y = 65; y <= 140; y++)
-                    for (int x = 105; x < 180; x++)
-                        LifeTests.Check(moving[y*288+x] == b[y*288+x], "face stays still");
+                for (int y = MotionClip.Pixel(65); y <= MotionClip.Pixel(140); y++)
+                    for (int x = MotionClip.Pixel(105); x < MotionClip.Pixel(180); x++)
+                        LifeTests.Check(moving[y*MotionClip.Width+x] == b[y*MotionClip.Width+x], "face stays still");
             }
             if (k > 0)
             {

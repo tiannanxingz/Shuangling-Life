@@ -126,6 +126,7 @@ partial class Hero : Window
         toast.Margin = new Thickness(0, 4, 0, 0);
         messages.Children.Add(toast);
         host.Children.Add(messages);
+        DpiChanged += (s, e) => UpdateDensity(e.NewDpi.DpiScaleX);
         Dimensions();
         var area = SystemParameters.WorkArea;
         Left = pref.X;
@@ -164,7 +165,7 @@ partial class Hero : Window
             IsVisibleChanged += (s2, e2) => { if (!IsVisible) { StopWalk(); panel?.Close(); click.Stop(); } MonitorTasks(); CompositionTarget.Rendering -= Tick; if (IsVisible) { previous = -1; CompositionTarget.Rendering += Tick; } };
             int start = pref.Mode == 1 ? pref.Last : pref.Mode == 2 ? 4 : life.Period == "深夜" ? 8 : 18;
             Select(start, false);
-            Say("霜翎 4.2  ·  双击看状态  ·  " + Edition.Hint, 7);
+            Say("霜翎 4.3  ·  双击看状态  ·  " + Edition.Hint, 7);
         };
         Closed += (s, e) => { StopLife(); taskLine.Watch(false); CompositionTarget.Rendering -= Tick; cancel.Cancel(); if (tray != null) { tray.Visible = false; tray.Dispose(); } Save(); };
     }
@@ -256,9 +257,17 @@ partial class Hero : Window
         }
         taskLine.Watch(!testing && pref.ShowTask && IsVisible);
     }
+    bool CompactAt(double dpi) { return sizes[pref.Size] * dpi < .72; }
+    void UpdateDensity(double dpi)
+    {
+        if (surface == null) return;
+        surface.SetCompact(CompactAt(dpi));
+        figure.Source = surface.Image;
+    }
     void Dimensions()
     {
         double k = sizes[pref.Size];
+        UpdateDensity(VisualTreeHelper.GetDpi(this).DpiScaleX);
         portrait.Width = 320 * k;
         portrait.Height = 396 * k;
         Width = ((Grid)Content).Width = Math.Max(316, portrait.Width);
@@ -417,7 +426,7 @@ partial class Hero : Window
                 life?.Begin(n);
             previous = -1;
             gaze.Reset();
-            surface = new MotionSurface();
+            surface = new MotionSurface(CompactAt(VisualTreeHelper.GetDpi(this).DpiScaleX));
             poseFrame = clip.Position(t);
             surface.Present(clip, poseFrame);
             joints.Begin(id);
@@ -492,6 +501,7 @@ partial class Hero : Window
         }
         poseFrame = f;
         joints.Advance(advance, source == looks ? Math.Sin(sample * Math.PI / 8) : 0);
+        if (source == looks) sample = MotionClip.LookFrame(sample, source.Pixels.Length);
         if (surface.Present(source, sample, source == looks ? null : joints)) changes++;
         // Keep the feet grounded during rests. The breath is independent of the
         // clip loop and playback rate, with a longer exhale when asleep.

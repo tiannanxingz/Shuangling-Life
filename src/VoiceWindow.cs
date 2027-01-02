@@ -11,7 +11,7 @@ using System.Windows.Media;
 #if VOICE_ONLY
 [assembly: AssemblyTitle("霜翎 · 语音设置")]
 [assembly: AssemblyProduct("霜翎 · 语音设置")]
-[assembly: AssemblyVersion("3.3.0.0")]
+[assembly: AssemblyVersion("4.3.0.0")]
 #endif
 
 // The same editor is used in the pet and in the small, offline settings app.

@@ -46,7 +46,36 @@ internal sealed class Choreography
     // Sparse, read-only clips are shared across transitions. Full motion
     // sequences are still used for the 29 selectable actions and idle.
     const int Stride = 3;
+    // Only two recent excerpts stay warm after a transition. The active
+    // timeline owns its arrays, so eviction never invalidates a live frame.
     static readonly Dictionary<int,int[][]> bank = new Dictionary<int,int[][]>();
+    static readonly List<int> recent = new List<int>(2);
+    static int[][] Excerpt(int id, CancellationToken token)
+    {
+        lock (bank)
+        {
+            if (bank.TryGetValue(id, out var hit))
+            {
+                recent.Remove(id);
+                recent.Add(id);
+                return hit;
+            }
+        }
+        var strip = Actions.LoadPixels(id, token, Stride);
+        lock (bank)
+        {
+            token.ThrowIfCancellationRequested();
+            recent.Remove(id);
+            if (recent.Count == 2)
+            {
+                bank.Remove(recent[0]);
+                recent.RemoveAt(0);
+            }
+            recent.Add(id);
+            bank[id] = strip;
+        }
+        return strip;
+    }
     readonly Dictionary<int,int[][]> strips = new Dictionary<int,int[][]>();
     readonly List<Cue> cues;
     readonly int[] temp = new int[MotionClip.Width * MotionClip.Height];
@@ -70,16 +99,7 @@ internal sealed class Choreography
     {
         cues = plan;
         foreach (var cue in cues)
-        {
-            int[][] strip;
-            lock (bank) bank.TryGetValue(cue.Id, out strip);
-            if (strip == null)
-            {
-                strip = Actions.LoadPixels(cue.Id, token, Stride);
-                lock (bank) bank[cue.Id] = strip;
-            }
-            strips[cue.Id] = strip;
-        }
+            if (!strips.ContainsKey(cue.Id)) strips[cue.Id] = Excerpt(cue.Id, token);
     }
 
     // Foot contact is fixed at y=302. Head centres are measured in the

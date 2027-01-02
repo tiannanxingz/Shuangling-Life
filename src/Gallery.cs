@@ -208,7 +208,7 @@ class Gallery : Window
             options("待机时转头", new[] { "关闭", "开启" }, pet.pref.Gaze ? 1 : 0, n => pet.pref.Gaze = n == 1);
             options("自主走动", new[] { "关闭", "开启" }, pet.pref.Roam ? 1 : 0, n => pet.Roaming(n == 1));
             options("任务标题", new[] { "隐藏", "显示" }, pet.pref.ShowTask ? 1 : 0, n => { pet.pref.ShowTask = n == 1; pet.MonitorTasks(); });
-            var detail = Txt("4.2   ·   空闲时可散步，接到任务就停下来。", 11, Muted);
+            var detail = Txt("4.3   ·   空闲时可散步，接到任务就停下来。", 11, Muted);
             detail.LineHeight = 22;
             detail.Margin = new Thickness(0, 4, 0, 0);
             lines.Children.Add(detail);

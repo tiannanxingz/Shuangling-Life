@@ -83,10 +83,10 @@ static class Actions
             n += p[j];
         return n;
     }
-    public static BitmapSource Decode(byte[] bytes, int small = 0)
+    public static BitmapSource Decode(byte[] bytes, int small = 0, int length = -1)
     {
         var b = new BitmapImage();
-        using (var ms = new MemoryStream(bytes))
+        using (var ms = new MemoryStream(bytes, 0, length < 0 ? bytes.Length : length, false))
         {
             b.BeginInit();
             b.CacheOption = BitmapCacheOption.OnLoad;
@@ -105,24 +105,51 @@ static class Actions
             throw new FileNotFoundException(id.ToString());
         return s;
     }
+    // The animation coordinates stay at 288 x 320 DIP. Source density is
+    // independent of the window size, task banner and hit testing.
+    internal const int FrameWidth = 432, FrameHeight = 480;
     public static int[][] LoadPixels(int id, CancellationToken ct, int stride = 1)
     {
         using (var reader = new BinaryReader(Data(id)))
         {
             int n = reader.ReadInt32();
             var pack = new int[(n - 1) / stride + 1][];
+            var offsets = new long[pack.Length];
+            var lengths = new int[pack.Length];
             for (int i = 0; i < n; i++)
             {
-                ct.ThrowIfCancellationRequested();
                 int bytes = reader.ReadInt32();
-                if (i % stride != 0) { reader.BaseStream.Seek(bytes, SeekOrigin.Current); continue; }
-                var b = Decode(reader.ReadBytes(bytes));
-                var format = new FormatConvertedBitmap(b, PixelFormats.Pbgra32, null, 0);
-                int w = b.PixelWidth, h = b.PixelHeight;
-                if (w != 288 || h != 320) throw new InvalidDataException("Unexpected frame dimensions");
-                pack[i / stride] = new int[w * h];
-                format.CopyPixels(pack[i / stride], w * 4, 0);
+                if (i % stride == 0)
+                {
+                    offsets[i / stride] = reader.BaseStream.Position;
+                    lengths[i / stride] = bytes;
+                }
+                reader.BaseStream.Seek(bytes, SeekOrigin.Current);
             }
+            // Separate resource readers keep the decoders independent. Bound
+            // concurrency so animation and input retain CPU time on small PCs.
+            int lanes = Math.Min(3, Math.Max(1, Environment.ProcessorCount / 3));
+            Parallel.For(0, lanes, new ParallelOptions { CancellationToken = ct }, lane =>
+            {
+                // Reuse compressed bytes per lane. Decode fully materializes the
+                // pixels before the stream is closed or the buffer is reused.
+                var encoded = new byte[0];
+                using (var input = new BinaryReader(Data(id)))
+                    for (int j = lane; j < pack.Length; j += lanes)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        input.BaseStream.Position = offsets[j];
+                        int size = lengths[j];
+                        if (encoded.Length < size) encoded = new byte[Math.Max(size, 256 * 1024)];
+                        if (input.Read(encoded, 0, size) != size) throw new EndOfStreamException();
+                        var b = Decode(encoded, 0, size);
+                        if (b.PixelWidth != FrameWidth || b.PixelHeight != FrameHeight)
+                            throw new InvalidDataException("Unexpected frame dimensions");
+                        var format = new FormatConvertedBitmap(b, PixelFormats.Pbgra32, null, 0);
+                        pack[j] = new int[FrameWidth * FrameHeight];
+                        format.CopyPixels(pack[j], FrameWidth * 4, 0);
+                    }
+            });
             return pack;
         }
     }

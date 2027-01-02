@@ -27,6 +27,21 @@ static class MotionTests
         Check(turn > 15 && turn < 15.2, "short turn across north");
         for (int i = 0; i < 100; ++i) gaze.Aim(.1, .005);
         Check(gaze.Aim(.54, .005) == 0, "stable direction");
+        var looks = new MotionClip(31, CancellationToken.None);
+        Check(looks.Pixels.Length == 64, "turn samples");
+        Check(MotionClip.LookFrame(4, looks.Pixels.Length) == 16, "right gaze");
+        var ring = new int[MotionClip.Width * MotionClip.Height];
+        MotionSurface.Sample(looks.Pixels, MotionClip.LookFrame(15.875, 64), ring);
+        for (int i = 0; i < ring.Length; ++i)
+            if (looks.Pixels[0][i] == looks.Pixels[63][i])
+                Check(ring[i] == looks.Pixels[0][i], "north seam");
+        Check(MotionClip.Width == 432 && MotionClip.Height == 480, "HD assets");
+        var raw = new int[MotionClip.Width * MotionClip.Height];
+        raw[0] = raw[MotionClip.Width + 1] = -1;
+        var compact = new int[raw.Length / 4];
+        MotionSurface.Downsample(raw, compact);
+        Check((uint)compact[0] == 0x80808080U && compact[1] == 0, "area average incl alpha");
+        Console.WriteLine("HD frames, compact alpha filtering and 64-sample turn passed.");
         int[] a = { 0, unchecked((int)0xffffffff), 0x7f150328 };
         int[] b = { unchecked((int)0xffffffff), 0, unchecked((int)0x880a0700) };
         int[] c = new int[3];

@@ -59,7 +59,7 @@ class Program
                 {
                     int pos = (int)Math.Round(clip.Position(t));
                     diff.Add(pos);
-                    if (clip.Pixels[pos].Length != 288 * 320)
+                    if (clip.Pixels[pos].Length != MotionClip.Width * MotionClip.Height)
                         throw new Exception("size");
                 }
                 report.WriteLine("{0} {1} {2} distinct indices at 60Hz={3}, loop {4:F2}s, decode {5}ms", id, Actions.Name[id], count, diff.Count, length, start.ElapsedMilliseconds);

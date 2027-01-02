@@ -21,9 +21,12 @@ internal static class Stance
         if ((uint)x >= (W - 1) * 256 || (uint)y >= (H - 1) * 256) return 0;
         int k = (y >> 8) * W + (x >> 8);
         uint wx = (uint)(x & 255), wy = (uint)(y & 255);
-        uint a = Blend((uint)pixels[k], (uint)pixels[k+1], wx);
-        if (wy == 0) return (int)a;
-        return (int)Blend(a, Blend((uint)pixels[k+W], (uint)pixels[k+W+1], wx), wy);
+        uint a = (uint)pixels[k], b = (uint)pixels[k+1];
+        uint c = (uint)pixels[k+W], d = (uint)pixels[k+W+1];
+        if ((a | b | c | d) == 0) return 0;
+        uint top = Blend(a, b, wx);
+        if (wy == 0) return (int)top;
+        return (int)Blend(top, Blend(c, d, wx), wy);
     }
 
     // Look up first, then change the position of the hands and transfer
@@ -32,8 +35,9 @@ internal static class Stance
     {
         for (int y = 0; y < H; y++)
         {
-            double arms = Choreography.Ease((y - eyes - 12) / 56);
-            double legs = Choreography.Ease((y - eyes - 72) / 72);
+            double row = y / MotionClip.Density;
+            double arms = Choreography.Ease((row - eyes - 12) / 56);
+            double legs = Choreography.Ease((row - eyes - 72) / 72);
             double centre = .385 + .128 * arms + .117 * legs;
             double width = .23 + .13 * arms;
             double f = Choreography.Ease((progress - centre) / width + .5);
@@ -51,13 +55,16 @@ internal static class Stance
     // most of the change in reach is taken up below the hips. Both feet stay put.
     internal static void Place(int[] pixels, int[] target, Choreography.Anchor from, Choreography.Anchor to)
     {
-        const int floor = 302;
+        const double factor = MotionClip.Density;
+        const double floor = 302 * factor;
+        from.X *= factor; from.Y *= factor;
+        to.X *= factor; to.Y *= factor;
         double dy = from.Y - to.Y, dx = from.X - to.X;
         if (Math.Abs(dy) + Math.Abs(dx) + Math.Abs(from.Radius - to.Radius) < .001) { Array.Copy(pixels,target,pixels.Length); return; }
-        double chin = to.Y + Math.Min(24, .2 * (floor - to.Y));
+        double chin = to.Y + Math.Min(24 * factor, .2 * (floor - to.Y));
         double hip = chin + .49 * (floor - chin);
         double thigh = hip + .51 * (floor - hip);
-        double span = Math.Min(.7, Math.Max(.3, .49 + dy * .002));
+        double span = Math.Min(.7, Math.Max(.3, .49 + dy * .002 / factor));
         double hipWeight = .49 + .29 * span;
         for (int y = 0; y < H; y++)
         {
@@ -65,7 +72,7 @@ internal static class Stance
                 y <= hip ? 1 - (1 - hipWeight) * (y - chin) / (hip - chin) :
                 y <= thigh ? hipWeight - (hipWeight - .32) * (y - hip) / (thigh - hip) :
                 y < floor ? .32 * (floor - y) / (floor - thigh) : 0;
-            double scale = (from.Radius / to.Radius - 1) * (1 - Choreography.Ease((y - chin) / 65));
+            double scale = (from.Radius / to.Radius - 1) * (1 - Choreography.Ease((y - chin) / (65 * factor)));
             int sy = (int)Math.Round(256 * (y + dy * w + (y - to.Y) * scale));
             int sx = (int)Math.Round(65536 * (dx * w - scale * to.X));
             int stride = (int)Math.Round(65536 * (1 + scale));
@@ -101,9 +108,10 @@ internal sealed class Appendages
     static PointWeight[][] Weights(int lower)
     {
         var points = new[] { new List<PointWeight>(), new List<PointWeight>(), new List<PointWeight>() };
-        for (int y = 66 + lower; y < 288; y++)
-            for (int x = 20; x < 268; x++)
+        for (int py = MotionClip.Pixel(66 + lower); py < MotionClip.Pixel(288); py++)
+            for (int px = MotionClip.Pixel(20); px < MotionClip.Pixel(268); px++)
             {
+                double x = px / MotionClip.Density, y = py / MotionClip.Density;
                 int side = x < 144 ? -1 : 1;
                 double distance = Math.Abs(x - 144);
                 if (distance < 48) continue;
@@ -117,8 +125,8 @@ internal sealed class Appendages
                     Choreography.Ease((bottom - y) / 17);
                 if (w < .005) continue;
                 if (zone == 1) w *= side;
-                points[zone].Add(new PointWeight { Index = y * W + x,
-                    X = (int)Math.Round(256 * (y - rootY) * w), Y = (int)Math.Round(256 * (rootX - x) * w) });
+                points[zone].Add(new PointWeight { Index = py * W + px,
+                    X = (int)Math.Round(256 * (py - rootY * MotionClip.Density) * w), Y = (int)Math.Round(256 * (rootX * MotionClip.Density - px) * w) });
             }
         return new[] { points[0].ToArray(), points[1].ToArray(), points[2].ToArray() };
     }

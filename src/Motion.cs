@@ -8,7 +8,10 @@ using System.Windows.Media.Imaging;
 // one WPF texture per pose. All decoding and motion analysis run off the UI thread.
 internal sealed class MotionClip
 {
-    public const int Width = 288, Height = 320;
+    public const int Width = Actions.FrameWidth, Height = Actions.FrameHeight;
+    internal const double Density = Width / 288.0;
+    internal static int Pixel(double position) { return (int)Math.Round(position * Density); }
+    internal static double LookFrame(double direction, int count) { return direction * count / 16.0; }
     internal readonly int[][] Pixels;
     internal readonly double[] Travel;
     readonly double[] start, end, time, velocity;
@@ -138,9 +141,43 @@ internal sealed class GazeTrack
 internal sealed class MotionSurface
 {
     const int W = MotionClip.Width, H = MotionClip.Height;
-    static readonly Int32Rect bounds = new Int32Rect(0, 0, W, H);
+    Int32Rect bounds;
+    int[] compact;
     readonly int[] scratch = new int[W * H];
-    internal readonly WriteableBitmap Image = new WriteableBitmap(W, H, 96, 96, PixelFormats.Pbgra32, null);
+    internal WriteableBitmap Image { get; private set; }
+    internal MotionSurface(bool small = false) { SetCompact(small); }
+
+    // Use a true area average at small physical sizes. Keep Current at full
+    // resolution even while paused or in a transition so resizing is reversible.
+    internal void SetCompact(bool small)
+    {
+        if (Image != null && (compact != null) == small) return;
+        int w = small ? W / 2 : W, h = small ? H / 2 : H;
+        compact = small ? new int[w * h] : null;
+        bounds = new Int32Rect(0, 0, w, h);
+        Image = new WriteableBitmap(w, h, 96, 96, PixelFormats.Pbgra32, null);
+        if (Current != null) Flush();
+    }
+    internal static void Downsample(int[] source, int[] output)
+    {
+        const uint mask = 0x00ff00ff;
+        int j = 0;
+        for (int y = 0; y < H; y += 2)
+            for (int i = y * W; i < (y + 1) * W; i += 2)
+            {
+                uint a = (uint)source[i], b = (uint)source[i+1];
+                uint c = (uint)source[i+W], d = (uint)source[i+W+1];
+                if ((a | b | c | d) == 0) { output[j++] = 0; continue; }
+                uint rb = (a & mask) + (b & mask) + (c & mask) + (d & mask) + 0x00020002;
+                uint ag = ((a >> 8) & mask) + ((b >> 8) & mask) + ((c >> 8) & mask) + ((d >> 8) & mask) + 0x00020002;
+                output[j++] = (int)(((rb >> 2) & mask) | (((ag >> 2) & mask) << 8));
+            }
+    }
+    void Flush()
+    {
+        if (compact != null) Downsample(Current, compact);
+        Image.WritePixels(bounds, compact ?? Current, bounds.Width * 4, 0);
+    }
     int[] lastA, lastB;
     int weight = -1;
 
@@ -167,7 +204,7 @@ internal sealed class MotionSurface
     {
         lastA = lastB = null;
         Current = frame;
-        Image.WritePixels(bounds, frame, W * 4, 0);
+        Flush();
     }
 
     internal static int[] Sample(int[][] pixels, double pos, int[] temp)
@@ -189,7 +226,7 @@ internal sealed class MotionSurface
         if (w != 0) Mix(a, b, scratch, w);
         Current = w == 0 ? a : scratch;
         if (animate) Current = body.Apply(Current);
-        Image.WritePixels(bounds, Current, W * 4, 0);
+        Flush();
         weight = w;
         lastA = animate ? null : a;
         lastB = b;
