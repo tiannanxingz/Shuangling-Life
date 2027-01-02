@@ -68,10 +68,10 @@ class Hero : Window
     TextBlock label;
     BitmapSource[] clip, looks;
     Gallery gallery;
+    VoiceWindow voice;
     System.Windows.Point pointer;
     Forms.NotifyIcon tray;
     CancellationTokenSource cancel = new CancellationTokenSource();
-    static readonly string[] lines = { "", "吃一点再出门。", "先吃饭，别让它凉了。", "少冰，三分甜。", "早安。窗外已经亮了。", "咖啡还热着。", "我只眯一小会儿。", "晚安，月亮交给我。", "轻一点……", "这页看完就休息。", "走吧，别迟到。", "我在这里陪你。", "今天就到这里。", "别急，还有下一页。", "这一条，我记下了。", "让我再核对一遍。", "稍等，我在想。", "好了。做得漂亮。", "嗯，我在。", "只给你看一眼。", "别一直看着我。", "哼。", "让我抱一会儿尾巴。", "有这么好笑吗？", "再来一局。", "跟得上吗？", "嘘，它停下来了。", "往高处去。", "接住这片雪。", "它和我有点像。", "我就在这里。" };
     public Hero(bool demo = false)
     {
         testing = demo;
@@ -162,6 +162,7 @@ class Hero : Window
     {
         var m = new Forms.ContextMenuStrip();
         m.Items.Add("霜翎  ·  动作册", null, (s, e) => OpenMenu());
+        m.Items.Add("语音设置", null, (s, e) => { ShowPet(); OpenVoice(); });
         m.Items.Add("查看 " + Edition.Quota, null, (s, e) => { ShowPet(); Quota(); });
         m.Items.Add("暂停 / 继续", null, (s, e) => Pause());
         m.Items.Add("移回主屏", null, (s, e) => { Home(); ShowPet(); Save(); });
@@ -254,9 +255,23 @@ class Hero : Window
         catch { Say(Edition.NoQuota, 6); }
         finally { requesting = false; }
     }
+    public void OpenVoice()
+    {
+        if (voice != null) { voice.Activate(); return; }
+        if (gallery != null && gallery.IsVisible)
+            gallery.Close();
+        var area = Monitor();
+        voice = new VoiceWindow(VoiceStore.DefaultPath, area);
+        voice.Owner = this;
+        voice.Closed += (s, e) => voice = null;
+        voice.Show();
+        voice.Activate();
+    }
+
     public void OpenMenu()
     {
         ShowPet();
+        if (voice != null) { voice.Activate(); return; }
         if (gallery != null && gallery.IsVisible)
         {
             gallery.Activate();
@@ -336,7 +351,7 @@ class Hero : Window
             figure.Opacity = transition < 0 ? 1 : 0;
             deadline = pref.Mode == 2 ? Actions.Length(n) * Math.Ceiling(3.5 / Actions.Length(n)) : n == 8 ? 55 : n == 18 ? 4.3 : random.Next(13, 26);
             if (talk && !requesting)
-                Say(lines[n]);
+                Say(VoiceCues.ActionLines[n]);
             Refresh();
         }
         catch (OperationCanceledException) { }

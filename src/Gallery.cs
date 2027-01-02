@@ -104,6 +104,7 @@ class Gallery : Window
         Action<UIElement> right = x => { DockPanel.SetDock(x, Dock.Right); head.Children.Add(x); };
         right(Mark("\uE711", Close, "收起动作册"));
         right(Mark("\uE713", () => { settings = !settings; DrawPage(); }, "偏好设置"));
+        right(Mark("\uE767", pet.OpenVoice, "语音设置"));
         right(Mark("\uE9D9", () => { pet.Quota(); }, "查看 " + Edition.Quota));
         root.Children.Add(head);
         var bar = new UniformGrid { Rows = 1, Columns = 3, Height = 36, Margin = new Thickness(0, 15, 0, 9) };

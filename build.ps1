@@ -1,5 +1,6 @@
-﻿param([switch]$Harness)
-$filename=if ($Harness) {'Shuangling-Harness.exe'} else {'Shuangling-Life.exe'}
+﻿param([switch]$Harness, [switch]$Voice)
+if ($Voice -and $Harness) { throw 'Choose the standalone voice editor or the Harness app.' }
+$filename=if ($Voice) {'Shuangling-Voice.exe'} elseif ($Harness) {'Shuangling-Harness.exe'} else {'Shuangling-Life.exe'}
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $fx="$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319"
@@ -7,8 +8,28 @@ $cc=(Get-ChildItem "$env:ProgramFiles\dotnet\sdk\*\Roslyn\bincore\csc.dll" | Sor
 New-Item -ItemType Directory -Path bin -Force | Out-Null
 $opt=@('/nologo','/noconfig','/nostdlib+','/optimize+','/target:winexe','/platform:x64','/win32icon:frost.ico',"/out:bin\$filename",'/langversion:latest','/utf8output')
 foreach($f in @('mscorlib','System','System.Core','System.Xaml','System.Web.Extensions','System.Drawing','System.Windows.Forms','Microsoft.CSharp','System.Xml','WPF\WindowsBase','WPF\PresentationCore','WPF\PresentationFramework')){$opt+="/r:$fx\$f.dll"}
-Get-ChildItem store -Filter *.seq | ForEach-Object {$opt+="/resource:store\$($_.Name),a$($_.BaseName)"}
+$opt+='/resource:src\VoiceWindow.xaml,VoiceWindow.xaml'
 $sources=Get-ChildItem src -Filter *.cs
+if($Voice){
+    $sources=$sources | Where-Object {$_.Name -in 'Actions.cs','VoiceWindow.cs','VoiceSettings.cs'}
+    $packer=@($opt | Where-Object {$_ -notmatch '^/(out:|target:|win32icon:)'})
+    $packer+='/target:exe','/out:bin\VoiceTests.exe'
+    $testSources=@($sources.FullName)+@('tests\VoiceTests.cs')
+    dotnet $cc @packer @testSources
+    if ($LASTEXITCODE) {throw 'Voice test compilation failed'}
+    & "$PSScriptRoot\bin\VoiceTests.exe" --pack
+    if ($LASTEXITCODE) {throw 'Voice image extraction failed'}
+    $opt+='/define:VOICE_ONLY'
+    1..29 | ForEach-Object { $n=$_.ToString('00'); $opt+="/resource:bin\voice\$n.png,a$n" }
+    $checks=@($opt | Where-Object {$_ -notmatch '^/(out:|target:|win32icon:)'})
+    $checks+='/target:exe','/out:bin\VoiceTests.exe','/main:VoiceTests'
+    dotnet $cc @checks @testSources
+    if ($LASTEXITCODE) {throw 'Voice test compilation failed'}
+    & "$PSScriptRoot\bin\VoiceTests.exe"
+    if ($LASTEXITCODE) {throw 'Voice checks failed'}
+}else{
+    Get-ChildItem store -Filter *.seq | ForEach-Object {$opt+="/resource:store\$($_.Name),a$($_.BaseName)"}
+}
 if($Harness){
     $opt+='/define:HARNESS'
     $opt+="/r:$fx\System.Runtime.Serialization.dll"
@@ -35,7 +56,7 @@ if($Harness){
     }
     $opt+='/resource:THIRD-PARTY-NOTICES.txt,licenses'
     # Verify the reader on generated fixtures, without launching the WPF pet.
-    $checks=@($opt | Where-Object {$_ -notmatch '^/(resource:(store|THIRD)|out:|target:|win32icon:|r:.*\\WPF\\)'})
+    $checks=@($opt | Where-Object {$_ -notmatch '^/(resource:(store|THIRD|src)|out:|target:|win32icon:|r:.*\\WPF\\)'})
     $checks+='/target:exe','/out:bin\SessionFormatTests.exe'
     $testSources=@('src\TaskModel.cs','tests\SessionFormatTests.cs') + @(Get-ChildItem harness -Filter *.cs | ForEach-Object FullName)
     dotnet $cc @checks @testSources

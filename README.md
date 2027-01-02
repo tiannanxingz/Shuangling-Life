@@ -9,6 +9,18 @@
 
 [查看版本记录与校验值](https://github.com/tiannanxingz/Shuangling-Life/releases)
 
+### 语音设置预览版
+
+只想写台词时，下载并打开 [Shuangling-Voice.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v3.3.0-preview/Shuangling-Voice.exe) 即可。这个小工具不会启动桌宠、Codex 或 Harness。[3.3 预览版](https://github.com/tiannanxingz/Shuangling-Life/releases/tag/v3.3.0-preview) 的两个桌宠程序也内置了同一个窗口。右键霜翎，点动作册顶部的扬声器图标，或从托盘菜单选择「语音设置」。
+
+<p align="center"><img src="docs/voice.png" width="370" alt="霜翎的语音设置窗口，包含动作姿势、台词编辑框和配音清单"></p>
+
+1. 从日常、工作、互动或任务提醒中选择分组，点左右箭头切换。共 29 句动作台词和 4 句任务提醒。
+2. 点击气泡编辑台词，勾选要配音的句子。「恢复原句」只重置当前一句。
+3. 预设音量和语速，点击「保存设置」。按 Esc 或点「取消」会放弃本次修改。
+
+目前只有文字预览，未接入合成、录音或播放。设置不会改变原有桌宠气泡。三个入口共用本机的 `%LOCALAPPDATA%\Shuangling\voice.json`，台词以明文保存在本机，不会上传。桌宠各自的位置、动作和任务设置仍分开保存。
+
 <p align="center"><img src="docs/preview.gif" width="576" alt="早安、早餐、咖啡、飞行、冰雪魔法和抱玩偶"></p>
 
 ## 开始使用
@@ -80,10 +92,12 @@
 使用 Windows x64、.NET Framework 4.8 和 .NET 9 SDK。仓库包含完整播放资源，无需图像生成工具、GPU 模型或 Git LFS。请预留约 1 GB 磁盘空间。
 
 1. 克隆本仓库，进入项目目录。
-2. 使用 PowerShell 运行 `./build.ps1 -Harness` 生成 Harness 专版，或运行 `./build.ps1` 生成 Codex 版。
+2. 使用 PowerShell 运行 `./build.ps1 -Harness` 生成 Harness 专版，运行 `./build.ps1` 生成 Codex 版，或运行 `./build.ps1 -Voice` 生成独立语音设置工具。
 3. 在生成的 `bin` 目录里打开对应的单文件程序。
 
 Harness 首次构建会从 NuGet 恢复 `dependencies.csv` 中固定版本的解压库和依赖，校验 SHA-256 后嵌入程序。运行时无需安装这些库。详见 [第三方声明](THIRD-PARTY-NOTICES.txt)。
+
+构建独立语音设置工具时只提取 29 张动作预览帧。构建脚本会在临时配置上测试台词切换、保存、恢复和并发编辑，生成的窗口截图位于 `qa/`。测试不会启动桌宠。
 
 每次构建 Harness 专版都会先运行独立的 `bin/SessionFormatTests.exe`。测试使用临时目录中的模拟数据，不启动桌宠，覆盖多代日志、字段顺序、时间格式、增量写入、步骤、审批、并行任务、异常恢复和过期余额。测试中的 v5 及更高代号是模拟样例。失败会中止本次构建。另可运行 `./bin/SessionFormatTests.exe --local-summary` 只读核对本机会话，结果写入 `qa/harness-check.txt`。
 

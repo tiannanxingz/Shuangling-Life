@@ -154,6 +154,11 @@ static class Actions
     {
         if (thumbs.ContainsKey(id))
             return thumbs[id];
+#if VOICE_ONLY
+        using (var frame = Data(id))
+        using (var reader = new BinaryReader(frame))
+            return thumbs[id] = Decode(reader.ReadBytes((int)frame.Length), 240);
+#else
         using (var r = new BinaryReader(Data(id)))
         {
             int n = r.ReadInt32();
@@ -161,10 +166,11 @@ static class Actions
             {
                 int len = r.ReadInt32();
                 if (i == Thumb[id])
-                    return thumbs[id] = Decode(r.ReadBytes(len), 160);
+                    return thumbs[id] = Decode(r.ReadBytes(len), 240);
                 r.BaseStream.Seek(len, SeekOrigin.Current);
             }
         }
         return null;
+#endif
     }
 }

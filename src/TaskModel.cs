@@ -33,7 +33,7 @@ internal static class Edition
 #if HARNESS
     public const string Label = "DeepSeek Harness";
     public const string Product = "霜翎 · Harness";
-    public const string Version = "3.2.1.0";
+    public const string Version = "3.3.0.0";
     public const string PrefsFile = "harness.json";
     public const string Instance = "ShuanglingHarness";
     public const string Wake = "ShuanglingHarnessShow";
@@ -47,7 +47,7 @@ internal static class Edition
 #else
     public const string Label = "Codex";
     public const string Product = "霜翎 · 桌面伙伴";
-    public const string Version = "3.1.0.0";
+    public const string Version = "3.3.0.0";
     public const string PrefsFile = "life.json";
     public const string Instance = "ShuanglingLife29";
     public const string Wake = "ShuanglingLifeShow29";
