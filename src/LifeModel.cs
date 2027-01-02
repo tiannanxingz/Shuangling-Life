@@ -47,6 +47,10 @@ internal sealed class HeadStroke
     {
         double cx = pose == 8 ? 105 : pose == 6 ? 126 : 160;
         double cy = pose == 8 ? 254 : pose == 6 || pose == 11 || pose == 12 || pose == 24 ? 181 : 147;
+        return Track(x, y, cx, cy, seconds);
+    }
+    internal bool Track(double x, double y, double cx, double cy, double seconds)
+    {
         if (seconds < next || Math.Abs(x - cx) > 64 || Math.Abs(y - cy) > 46)
         {
             Reset();

@@ -4,10 +4,21 @@
 
 | 版本 | Windows x64 单文件下载 | 单击霜翎 |
 | --- | --- | --- |
-| DeepSeek Harness 专版 | [Shuangling-Harness.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.1.0/Shuangling-Harness.exe) | 查看小鲸鱼组件上次记录的余额及时间 |
-| Codex 版 | [Shuangling-Life.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.1.0/Shuangling-Life.exe) | 查询 Codex 剩余额度和重置时间 |
+| DeepSeek Harness 专版 | [Shuangling-Harness.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.2.0/Shuangling-Harness.exe) | 查看小鲸鱼组件上次记录的余额及时间 |
+| Codex 版 | [Shuangling-Life.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.2.0/Shuangling-Life.exe) | 查询 Codex 剩余额度和重置时间 |
 
 [查看版本记录与校验值](https://github.com/tiannanxingz/Shuangling-Life/releases)
+
+## 4.2 · 动作衔接与自主散步
+
+[观看 4.1 与 4.2 的七组动作对比](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.2.0/Shuangling-4.2.mp4) · 约 18 秒，左边是旧版，右边是新版。视频用相同素材渲染为每秒 120 帧，桌面播放效果会受屏幕刷新率和电脑负载影响。
+
+- **动作前后有准备和收尾**　霜翎离开工作姿势时会先合上电脑。工作时摸摸她的头，她会先抬头，回应后再回去。道晚安前会伸懒腰，入睡时慢慢靠下去，醒来时再起身。
+- **转身时更自然**　切换姿势时先对齐脸和落脚位置，头发、翅膀和尾巴会稍晚一点停下。仍使用原来的二维画面，姿势跨度很大时可能短暂出现重影。
+- **自主走动**　默认关闭。右键霜翎 → 齿轮 → 自主走动 → 开启，再切回自动作息，收起面板并把鼠标移开。空闲、吃饱且精力充足时，她会在当前屏幕上走一段，停下看看，再飞回来。午休前有时会向屏幕边缘靠一靠。接到任务或手动操作时会停止散步。只想试一次，可以右键系统托盘里的霜翎图标，选择「出去走走」。
+- **原有功能**　保留 29 套动作、待机、互动、任务标题、单击查额度或余额、语音设置和跟随启停。更新时先退出旧版，再从固定目录打开新版，检查托盘里的跟随开关。
+
+动作分段的设计参考了 [VPet](https://github.com/LorisYounger/VPet)。本次升级沿用霜翎自己的形象和动作素材，衔接及走动逻辑在本项目中实现。
 
 ## 4.1 · 动作更连贯
 
@@ -31,7 +42,7 @@
 
 ### 跟随应用启停
 
-下载 [ChatGPT / Codex 版](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.1.0/Shuangling-Life.exe) 或 [DeepSeek Harness 版](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.1.0/Shuangling-Harness.exe)，将程序放在固定位置。首次打开后，右键 Windows 通知区域的霜翎图标，勾选「跟随 ChatGPT 启停」或「跟随 DeepSeek Harness 启停」。两个开关互相独立。
+下载 [ChatGPT / Codex 版](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.2.0/Shuangling-Life.exe) 或 [DeepSeek Harness 版](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.2.0/Shuangling-Harness.exe)，将程序放在固定位置。首次打开后，右键 Windows 通知区域的霜翎图标，勾选「跟随 ChatGPT 启停」或「跟随 DeepSeek Harness 启停」。两个开关互相独立。
 
 - 对应的桌面应用打开时，霜翎自动出现。最小化时保留，最后一个主窗口关闭或收进托盘约 3 秒后退出。网页标签和后台命令行进程不会触发跟随。
 - 手动退出霜翎后，本次会话不会反复启动她。下次关闭并重新打开对应应用时恢复。若正在编辑语音设置，桌宠先隐藏，编辑窗口关闭后再退出。

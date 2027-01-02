@@ -162,17 +162,36 @@ internal sealed class MotionSurface
             }
         }
     }
-    internal bool Present(MotionClip clip, double position)
+    internal int[] Current { get; private set; }
+    internal void ShowFrame(int[] frame)
+    {
+        lastA = lastB = null;
+        Current = frame;
+        Image.WritePixels(bounds, frame, W * 4, 0);
+    }
+
+    internal static int[] Sample(int[][] pixels, double pos, int[] temp)
+    {
+        int q = (int)Math.Round(pos * 256);
+        int i = (q >> 8) % pixels.Length, w = q & 255;
+        if (w == 0) return pixels[i];
+        Mix(pixels[i], pixels[(i + 1) % pixels.Length], temp, w);
+        return temp;
+    }
+    internal bool Present(MotionClip clip, double position, Appendages body = null)
     {
         int n = clip.Pixels.Length;
         int q = (int)Math.Round(position * 256);
         int i = (q >> 8) % n, w = q & 255;
         int[] a = clip.Pixels[i], b = clip.Pixels[(i + 1) % n];
-        if (a == lastA && b == lastB && w == weight) return false;
+        bool animate = body != null && body.Active;
+        if (!animate && a == lastA && b == lastB && w == weight) return false;
         if (w != 0) Mix(a, b, scratch, w);
-        Image.WritePixels(bounds, w == 0 ? a : scratch, W * 4, 0);
+        Current = w == 0 ? a : scratch;
+        if (animate) Current = body.Apply(Current);
+        Image.WritePixels(bounds, Current, W * 4, 0);
         weight = w;
-        lastA = a;
+        lastA = animate ? null : a;
         lastB = b;
         return true;
     }

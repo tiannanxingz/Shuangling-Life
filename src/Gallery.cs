@@ -103,7 +103,7 @@ class Gallery : Window
         head.MouseLeftButtonDown += (s, e) => { if (e.OriginalSource == head || e.OriginalSource == logo || e.OriginalSource == main || e.OriginalSource == status) DragMove(); };
         Action<UIElement> right = x => { DockPanel.SetDock(x, Dock.Right); head.Children.Add(x); };
         right(Mark("\uE711", Close, "收起动作册"));
-        right(Mark("\uE713", () => { settings = !settings; DrawPage(); }, "偏好设置"));
+        right(Mark("\uE713", ToggleSettings, "偏好设置"));
         right(Mark("\uE767", pet.OpenVoice, "语音设置"));
         right(Mark("\uE9D9", () => { pet.Quota(); }, "查看 " + Edition.Quota));
         root.Children.Add(head);
@@ -167,6 +167,11 @@ class Gallery : Window
         page = p;
         DrawPage();
     }
+    internal void ToggleSettings()
+    {
+        settings = !settings;
+        DrawPage();
+    }
     void DrawPage()
     {
         board.Children.Clear();
@@ -180,7 +185,7 @@ class Gallery : Window
             var lines = new StackPanel { Margin = new Thickness(7, 4, 7, 2) };
             Action<string, string[], int, Action<int>> options = (label, opts, idx, apply) =>
             {
-                var line = new DockPanel { Height = 40, Margin = new Thickness(0, 4, 0, 4) };
+                var line = new DockPanel { Height = 40 };
                 var text = Txt(label, 13, Dark, true);
                 text.Width = 91;
                 text.TextAlignment = TextAlignment.Left;
@@ -201,8 +206,9 @@ class Gallery : Window
             options("窗口置顶", new[] { "关闭", "开启" }, pet.pref.Top ? 1 : 0, n => pet.Topmost = pet.pref.Top = n == 1);
             options("魔法与飘雪", new[] { "关闭", "开启" }, pet.pref.Effects ? 1 : 0, n => pet.pref.Effects = n == 1);
             options("待机时转头", new[] { "关闭", "开启" }, pet.pref.Gaze ? 1 : 0, n => pet.pref.Gaze = n == 1);
+            options("自主走动", new[] { "关闭", "开启" }, pet.pref.Roam ? 1 : 0, n => pet.Roaming(n == 1));
             options("任务标题", new[] { "隐藏", "显示" }, pet.pref.ShowTask ? 1 : 0, n => { pet.pref.ShowTask = n == 1; pet.MonitorTasks(); });
-            var detail = Txt("悬停任务条可看全部进度，分享屏幕时可隐藏。", 11, Muted);
+            var detail = Txt("4.2   ·   空闲时可散步，接到任务就停下来。", 11, Muted);
             detail.LineHeight = 22;
             detail.Margin = new Thickness(0, 4, 0, 0);
             lines.Children.Add(detail);
@@ -252,7 +258,7 @@ class Gallery : Window
     {
         int id = pet.desired;
         pauseText.Text = pet.paused ? "继续" : "暂停";
-        status.Text = (pet.paused ? "已暂停" : id != pet.id ? "切换中" : "正在播放") + "   ·   " + Actions.Name[id];
+        status.Text = (pet.paused ? "已暂停" : id != pet.id ? "切换中" : pet.Stage ?? "正在播放") + "   ·   " + Actions.Name[id];
         for (int k = 0; k < 3; k++)
         {
             if (tabs[k] != null)

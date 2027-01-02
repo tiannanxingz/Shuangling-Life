@@ -14,8 +14,11 @@ partial class Hero
 {
     public async Task Exercise()
     {
+        await CheckTransitions();
         life = new Companion(DateTime.UtcNow);
         pref.Mode = 0;
+        tasks = new TaskRhythm();
+        nextTouch = 0;
         Select(13, false);
         await LoadedPose(13);
         t = .789; elapsed = 4;
@@ -186,6 +189,7 @@ static class LifeTests
         try
         {
             MotionTests.Run();
+            ChoreographyTests.Run();
             Model();
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             Render();

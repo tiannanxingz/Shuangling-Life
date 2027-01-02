@@ -105,21 +105,23 @@ static class Actions
             throw new FileNotFoundException(id.ToString());
         return s;
     }
-    public static int[][] LoadPixels(int id, CancellationToken ct)
+    public static int[][] LoadPixels(int id, CancellationToken ct, int stride = 1)
     {
         using (var reader = new BinaryReader(Data(id)))
         {
             int n = reader.ReadInt32();
-            var pack = new int[n][];
+            var pack = new int[(n - 1) / stride + 1][];
             for (int i = 0; i < n; i++)
             {
                 ct.ThrowIfCancellationRequested();
-                var b = Decode(reader.ReadBytes(reader.ReadInt32()));
+                int bytes = reader.ReadInt32();
+                if (i % stride != 0) { reader.BaseStream.Seek(bytes, SeekOrigin.Current); continue; }
+                var b = Decode(reader.ReadBytes(bytes));
                 var format = new FormatConvertedBitmap(b, PixelFormats.Pbgra32, null, 0);
                 int w = b.PixelWidth, h = b.PixelHeight;
                 if (w != 288 || h != 320) throw new InvalidDataException("Unexpected frame dimensions");
-                pack[i] = new int[w * h];
-                format.CopyPixels(pack[i], w * 4, 0);
+                pack[i / stride] = new int[w * h];
+                format.CopyPixels(pack[i / stride], w * 4, 0);
             }
             return pack;
         }

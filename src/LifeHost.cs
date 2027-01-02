@@ -89,8 +89,10 @@ partial class Hero
                 e.RightButton != MouseButtonState.Released || click.IsEnabled || life == null || id <= 0) return;
             var p = e.GetPosition(this);
             double k = sizes[pref.Size];
-            if (stroke.Move(id, 160 + (p.X - Width * .5) / k - shift.X,
-                396 + (p.Y - Height) / k - shift.Y, real.Elapsed.TotalSeconds)) Interact(Touch.Pet);
+            double x = 160 + (p.X - Width * .5) / k - shift.X;
+            double y = 396 + (p.Y - Height) / k - shift.Y;
+            var head = bridge?.Head ?? Choreography.Anchor.For(id, poseFrame);
+            if (stroke.Track(x, y, 16 + head.X, 43 + head.Y, real.Elapsed.TotalSeconds)) Interact(Touch.Pet);
         };
     }
     public void OpenLife()
@@ -115,6 +117,8 @@ partial class Hero
         string line = paused ? "动作已暂停，在动作册里点「继续」就好。" :
             reacting ? reply : focus == WorkState.Waiting ? "等你回应的时候，我先在这里想一想。" : life.Thought(pose);
         panel.Draw(life, pose, line, paused, saved, focus, figure.Source, real.Elapsed.TotalSeconds >= nextTouch);
+        if (!paused && Stage != null)
+            panel.Part<System.Windows.Controls.TextBlock>("Activity").Text = Stage;
     }
     Bookmark Remember()
     {
@@ -124,6 +128,7 @@ partial class Hero
     }
     void ResetActivity()
     {
+        StopWalk();
         focus = WorkState.Free;
         beforeTouch = beforeWork = null;
         reacting = false;
@@ -148,17 +153,18 @@ partial class Hero
         life.Advance(DateTime.UtcNow, id);
         int pose = life.Interact(kind, out string line);
         nextTouch = now + 2.3;
-        if (!reacting) beforeTouch = Remember();
-        React(pose, line);
+        if (trip != null) { StopWalk(); beforeTouch = null; }
+        else if (!reacting) beforeTouch = Remember();
+        React(pose, line, kind == Touch.Pet);
         StoreLife();
         RenderLife();
     }
-    void React(int pose, string line)
+    void React(int pose, string line, bool stroke = false)
     {
         reacting = true;
         reply = line;
         if (!requesting && real.Elapsed.TotalSeconds >= quotaUntil) Say(line, 3.3);
-        Select(pose, false);
+        Select(pose, false, null, stroke);
     }
     internal void FollowTasks(TaskFeed.Item[] sample)
     {
@@ -185,7 +191,8 @@ partial class Hero
         }
         else
         {
-            if (last == WorkState.Free) beforeWork = reacting ? beforeTouch : Remember();
+            if (trip != null) { StopWalk(); beforeWork = null; }
+            else if (last == WorkState.Free) beforeWork = reacting ? beforeTouch : Remember();
             if (reacting) beforeTouch = null;
             else Select(focus == WorkState.Waiting ? 16 : 11, false);
         }
@@ -203,8 +210,14 @@ partial class Hero
             Resume(mark);
             return;
         }
-        if (pref.Mode == 1 || (pref.Mode == 2 ? t < deadline : elapsed < deadline)) return;
+        if (trip != null) { StepWalk(); return; }
+        if (pref.Roam && pref.Mode == 0 && focus == WorkState.Free && real.Elapsed.TotalSeconds >= nextTrip && StartWalk()) return;
+        // A greeting, sign-off or goodnight finishes at the peak pose.
+        // Going through the reverse half would open the laptop or eyes again.
+        bool oneShot = pref.Mode == 0 && (id == 4 || id == 7 || id == 12);
+        if (pref.Mode == 1 || (oneShot ? t < deadline * .5 : pref.Mode == 2 ? t < deadline : elapsed < deadline)) return;
         int next = pref.Mode == 0 ? Automatic() : Actions.Order[(Array.IndexOf(Actions.Order, id) + 1) % Actions.Order.Length];
+        if (pref.Roam && pref.Mode == 0 && id != 7 && next != id && (next == 6 || next == 8) && StartWalk(next)) return;
         if (next == id) elapsed = 0; // Keep long breathing and sleep loops continuous.
         else Select(next, false);
     }

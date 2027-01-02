@@ -79,7 +79,7 @@ if(!$Voice -and !$Harness){
     # Simulated clock and task events. Render the panel off screen without opening a desktop pet.
     $checks=@($opt | Where-Object {$_ -notmatch '^/(out:|target:|win32icon:)'})
     $checks+='/target:exe','/out:bin\LifeTests.exe','/main:LifeTests'
-    dotnet $cc @checks @sources tests\LifeTests.cs tests\MotionTests.cs
+    dotnet $cc @checks @sources tests\LifeTests.cs tests\MotionTests.cs tests\ChoreographyTests.cs
     if ($LASTEXITCODE) {throw 'Companion test compilation failed'}
     & "$PSScriptRoot\bin\LifeTests.exe"
     if ($LASTEXITCODE) {throw 'Companion checks failed'}

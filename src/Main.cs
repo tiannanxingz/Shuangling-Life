@@ -42,6 +42,8 @@ class Program
             g.Page(tab);
             Shot(g, "qa/gallery" + tab + ".png");
         }
+        g.ToggleSettings();
+        Shot(g, "qa/preferences.png");
         using (var report = new StreamWriter("qa/test.txt"))
         {
             int total = 0;

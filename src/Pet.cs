@@ -20,6 +20,7 @@ using System.Windows.Interop;
 public class Prefs
 {
     public int Size = 1, Rate = 1, Mode = 0, Last = 18;
+    public bool Roam = false;
     public bool Top = true, Effects = true, Gaze = true, ShowTask = true;
     public double X = -30000, Y = -30000;
     static readonly string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Shuangling", Edition.PrefsFile);
@@ -56,12 +57,16 @@ partial class Hero : Window
     public int frames, changes;
     public Stopwatch real = Stopwatch.StartNew();
     static readonly Random random = new Random();
-    double t, elapsed, transition = -1, previous = -1, deadline, toastUntil;
+    double t, elapsed, previous = -1, deadline, toastUntil;
     bool moving, down, requesting;
     readonly GazeTrack gaze = new GazeTrack();
     readonly MotionClock motionClock = new MotionClock();
     int requestId;
-    Image figure = new Image(), previousImage = new Image();
+    readonly Image figure = new Image();
+    readonly Appendages joints = new Appendages();
+    Choreography bridge;
+    double bridgeTime, startX, startY, startBreath, endX, endY, poseFrame;
+    internal string Stage { get { return bridge?.Label; } }
     SpriteFX fx = new SpriteFX();
     TranslateTransform shift = new TranslateTransform();
     public readonly TaskBanner taskLine = new TaskBanner();
@@ -92,17 +97,14 @@ partial class Hero : Window
         WindowStartupLocation = WindowStartupLocation.Manual;
         Background = null;
         var canvas = new Canvas { Width = 320, Height = 396 };
-        foreach (Image img in new[] { previousImage, figure })
-        {
-            img.Width = 288;
-            img.Height = 320;
-            img.Stretch = Stretch.Fill;
-            img.RenderTransform = new TransformGroup { Children = { breath, shift } };
-            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
-            canvas.Children.Add(img);
-            Canvas.SetLeft(img, 16);
-            Canvas.SetTop(img, 76);
-        }
+        figure.Width = 288;
+        figure.Height = 320;
+        figure.Stretch = Stretch.Fill;
+        figure.RenderTransform = new TransformGroup { Children = { breath, shift } };
+        RenderOptions.SetBitmapScalingMode(figure, BitmapScalingMode.HighQuality);
+        canvas.Children.Add(figure);
+        Canvas.SetLeft(figure, 16);
+        Canvas.SetTop(figure, 76);
         fx.Width = 320;
         fx.Height = 396;
         fx.IsHitTestVisible = false;
@@ -140,6 +142,7 @@ partial class Hero : Window
             var delta = p - pointer;
             if (!moving && delta.Length < 5)
                 return;
+            StopWalk();
             moving = true;
             var dv = PresentationSource.FromVisual(this).CompositionTarget.TransformFromDevice.Transform(delta);
             Left += dv.X;
@@ -158,10 +161,10 @@ partial class Hero : Window
             StartLife();
             MonitorTasks();
             CompositionTarget.Rendering += Tick;
-            IsVisibleChanged += (s2, e2) => { if (!IsVisible) { panel?.Close(); click.Stop(); } MonitorTasks(); CompositionTarget.Rendering -= Tick; if (IsVisible) { previous = -1; CompositionTarget.Rendering += Tick; } };
+            IsVisibleChanged += (s2, e2) => { if (!IsVisible) { StopWalk(); panel?.Close(); click.Stop(); } MonitorTasks(); CompositionTarget.Rendering -= Tick; if (IsVisible) { previous = -1; CompositionTarget.Rendering += Tick; } };
             int start = pref.Mode == 1 ? pref.Last : pref.Mode == 2 ? 4 : life.Period == "深夜" ? 8 : 18;
             Select(start, false);
-            Say("双击看生命状态  ·  " + Edition.Hint, 7);
+            Say("霜翎 4.2  ·  双击看状态  ·  " + Edition.Hint, 7);
         };
         Closed += (s, e) => { StopLife(); taskLine.Watch(false); CompositionTarget.Rendering -= Tick; cancel.Cancel(); if (tray != null) { tray.Visible = false; tray.Dispose(); } Save(); };
     }
@@ -172,6 +175,10 @@ partial class Hero : Window
         m.Items.Add("生命状态  ·  双击霜翎", null, (s, e) => { ShowPet(); OpenLife(); });
         m.Items.Add("语音设置", null, (s, e) => { ShowPet(); OpenVoice(); });
         m.Items.Add("查看 " + Edition.Quota, null, (s, e) => { ShowPet(); Quota(); });
+        m.Items.Add("出去走走", null, (s, e) => {
+            ShowPet();
+            if (!StartWalk()) Say("等空闲时，切到自动作息再一起散步吧。", 3);
+        });
         m.Items.Add("暂停 / 继续", null, (s, e) => Pause());
         m.Items.Add("移回主屏", null, (s, e) => { Home(); ShowPet(); Save(); });
         m.Items.Add("隐藏 / 显示", null, (s, e) => { if (IsVisible) Hide(); else ShowPet(); });
@@ -215,6 +222,7 @@ partial class Hero : Window
     }
     public void Home()
     {
+        StopWalk();
         var w = SystemParameters.WorkArea;
         Left = w.Right - Width - 18;
         Top = w.Bottom - Height - 9;
@@ -261,10 +269,12 @@ partial class Hero : Window
     {
         // Reserve space above the highest point of the animation, including the hop.
         int height = id == 8 ? 180 : id == 6 ? 237 : id == 11 ? 233 : id == 12 ? 230 : id == 24 ? 225 : id == 17 ? 301 : id == 27 ? 280 : 273;
+        if (bridge != null) height = Math.Max(276, height);
         messages.Margin = new Thickness(0, 0, 0, (height + 17) * sizes[pref.Size] + 8);
     }
     public void Resize(int size)
     {
+        StopWalk();
         double x = Left + Width / 2, y = Top + Height;
         pref.Size = size;
         Dimensions();
@@ -277,7 +287,7 @@ partial class Hero : Window
     {
         if (testing)
             return;
-        pref.X = Left;
+        pref.X = trip == null ? Left : trip.Home;
         pref.Y = Top;
         pref.Save();
     }
@@ -367,7 +377,7 @@ partial class Hero : Window
         if (gallery != null && gallery.IsVisible)
             gallery.Refresh();
     }
-    public async void Select(int n, bool talk, Bookmark resume = null)
+    public async void Select(int n, bool talk, Bookmark resume = null, bool stroke = false)
     {
         int key = ++requestId;
         cancel.Cancel();
@@ -378,12 +388,26 @@ partial class Hero : Window
         Refresh();
         try
         {
-            var fresh = (n == id && clip != null) ? clip : await Task.Run(() => new MotionClip(n, token), token);
-            if (token.IsCancellationRequested || requestId != key)
-                return;
-            previousImage.Source = figure.Source;
-            previousImage.RenderTransform = figure.RenderTransform.CloneCurrentValue();
-            previousImage.Opacity = previousImage.Source == null ? 0 : 1;
+            var old = id;
+            var current = clip;
+            var plan = Choreography.Plan(old, n, stroke, bridge != null);
+            Choreography path = null;
+            var fresh = await Task.Run(() =>
+            {
+                var loaded = old == n && current != null ? current : new MotionClip(n, token);
+                if (old != 0) path = new Choreography(plan, token);
+                return loaded;
+            }, token);
+            if (token.IsCancellationRequested || requestId != key) return;
+            // Snapshot at handoff, not when loading began. A newer request can
+            // replace a transition even in the middle of a seated gesture.
+            var sourceAnchor = bridge?.Head ?? Choreography.Anchor.For(old, poseFrame);
+            var outgoing = surface?.Current;
+            startX = shift.X;
+            startY = shift.Y;
+            startBreath = breath.ScaleY;
+            bridge = path;
+            bridgeTime = 0;
             clip = fresh;
             id = n;
             PositionCaption();
@@ -394,11 +418,22 @@ partial class Hero : Window
             previous = -1;
             gaze.Reset();
             surface = new MotionSurface();
-            surface.Present(clip, clip.Position(t));
+            poseFrame = clip.Position(t);
+            surface.Present(clip, poseFrame);
+            joints.Begin(id);
+            if (bridge != null)
+            {
+                bridge.Connect(outgoing, sourceAnchor, n, surface.Current, poseFrame);
+                surface.ShowFrame(outgoing);
+                var endShift = new TranslateTransform();
+                Move(n, t, Actions.Length(n), poseFrame, endShift, fx, false);
+                endX = endShift.X;
+                endY = endShift.Y;
+            }
             figure.Source = surface.Image;
-            transition = previousImage.Source == null ? -1 : 0;
-            figure.Opacity = transition < 0 ? 1 : 0;
             deadline = pref.Mode == 2 ? Actions.Length(n) * Math.Ceiling(3.5 / Actions.Length(n)) : n == 8 ? 55 : n == 18 ? 4.3 : random.Next(13, 26);
+            if (pref.Mode == 0 && (id == 7 || id == 4 || id == 12))
+                deadline = Actions.Length(id);
             if (resume != null) deadline = resume.Deadline;
             RenderLife();
             if (talk && !requesting && real.Elapsed.TotalSeconds >= quotaUntil)
@@ -406,7 +441,7 @@ partial class Hero : Window
             Refresh();
         }
         catch (OperationCanceledException) { }
-        catch (Exception) { if (!token.IsCancellationRequested) { desired = id; Say("这套动作没有加载成功，请重新选择。"); } }
+        catch (Exception) { if (!token.IsCancellationRequested) { StopWalk(); desired = id; Say("这套动作没有加载成功，请重新选择。"); } }
     }
     public void Tick(object sender, EventArgs args)
     {
@@ -423,33 +458,16 @@ partial class Hero : Window
         previous = now;
         if (clip == null || !IsVisible)
             return;
-        if (paused)
-        {
-            if (transition >= 0)
-            {
-                previousImage.Source = null;
-                transition = -1;
-                figure.Opacity = 1;
-            }
-            return;
-        }
-        if (transition >= 0)
-        {
-            transition += dt;
-            // An opacity dip prevents a double face while changing outfits.
-            var a = Math.Min(1, transition / .265);
-            a = a * a * (3 - 2 * a);
-            previousImage.Opacity = Math.Max(0, 1 - a * 1.09);
-            figure.Opacity = Math.Max(0, 1 - (1 - a) * 1.09);
-            if (a >= 1)
-            {
-                previousImage.Source = null;
-                transition = -1;
-            }
-        }
+        if (paused) return;
         // Spread the motion after a missed refresh over subsequent frames.
         // Never try to catch up an entire stall in a single presentation.
         double advance = motionClock.Advance(dt);
+        if (bridge != null)
+        {
+            frames++;
+            AdvanceBridge(advance * rates[pref.Rate]);
+            return;
+        }
         t += advance * rates[pref.Rate];
         breathingTime += advance;
         elapsed += dt;
@@ -472,7 +490,9 @@ partial class Hero : Window
             else
                 gaze.Reset();
         }
-        if (surface.Present(source, sample)) changes++;
+        poseFrame = f;
+        joints.Advance(advance, source == looks ? Math.Sin(sample * Math.PI / 8) : 0);
+        if (surface.Present(source, sample, source == looks ? null : joints)) changes++;
         // Keep the feet grounded during rests. The breath is independent of the
         // clip loop and playback rate, with a longer exhale when asleep.
         bool asleep = id == 6 || id == 8;
@@ -480,6 +500,30 @@ partial class Hero : Window
         double amplitude = asleep ? .009 : id == 27 || id == 25 || id == 17 ? .001 : .0045;
         breath.ScaleY = 1 + amplitude * (Math.Sin(phase) + .13 * Math.Sin(phase * 2));
         Move(id, t, duration, f, shift, fx, pref.Effects);
+    }
+    void AdvanceBridge(double step)
+    {
+        if (paused) return;
+        string last = bridge.Label;
+        bridgeTime += step;
+        surface.ShowFrame(bridge.Draw(bridgeTime));
+        changes++;
+        double progress = bridge.Progress;
+        double early = 1 - Choreography.Ease(progress * 2);
+        double late = Choreography.Ease(progress * 2 - 1);
+        shift.X = startX * early + endX * late;
+        shift.Y = startY * early + endY * late;
+        breath.ScaleY = 1 + (startBreath - 1) * early;
+        if (bridgeTime >= bridge.Length)
+        {
+            bridge = null;
+            PositionCaption();
+        }
+        if (last != Stage)
+        {
+            Refresh();
+            RenderLife();
+        }
     }
     public static void Move(int id, double t, double duration, double f, TranslateTransform shift, SpriteFX fx, bool particles)
     {
