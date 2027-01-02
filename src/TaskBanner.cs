@@ -73,6 +73,7 @@ internal sealed class TaskBanner : Border
         RenderLine();
     }
 
+    internal event Action<TaskFeed.Item[]> Sampled;
     public void Watch(bool on)
     {
         generation++;
@@ -106,6 +107,7 @@ internal sealed class TaskBanner : Border
         {
             notice = source.Notice;
             Display(data);
+            Sampled?.Invoke(data);
         }
     }
 

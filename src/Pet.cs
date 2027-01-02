@@ -45,7 +45,7 @@ public class Prefs
     }
 }
 
-class Hero : Window
+partial class Hero : Window
 {
     public static readonly double[] sizes = { .56, .76, .94, 1.15 };
     public static readonly double[] rates = { .75, 1, 1.2, 1.45 };
@@ -126,7 +126,7 @@ class Hero : Window
         if (Left < SystemParameters.VirtualScreenLeft - Width / 2 || Left > SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - Width / 2 || Top < SystemParameters.VirtualScreenTop - Height / 3 || Top > SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - Height * .72)
             Home();
         MouseRightButtonUp += (s, e) => { OpenMenu(); e.Handled = true; };
-        MouseLeftButtonDown += (s, e) => { if (e.ChangedButton == MouseButton.Left) { pointer = PointToScreen(e.GetPosition(this)); moving = false; down = true; CaptureMouse(); } };
+        WireTouch();
         MouseMove += (s, e) =>
         {
             if (!down || e.LeftButton != MouseButtonState.Pressed)
@@ -141,7 +141,6 @@ class Hero : Window
             Top += dv.Y;
             pointer = p;
         };
-        MouseLeftButtonUp += (s, e) => { if (!down) return; down = false; ReleaseMouseCapture(); if (moving) { KeepVisible(); Save(); } else Quota(); };
         LostMouseCapture += (s, e) => down = false;
         MouseWheel += (s, e) => { Resize(Math.Max(0, Math.Min(3, pref.Size + (e.Delta > 0 ? 1 : -1)))); };
         Loaded += (s, e) =>
@@ -151,19 +150,21 @@ class Hero : Window
             InitTray();
             KeepVisible();
             TryLook();
+            StartLife();
             MonitorTasks();
             CompositionTarget.Rendering += Tick;
-            IsVisibleChanged += (s2, e2) => { MonitorTasks(); CompositionTarget.Rendering -= Tick; if (IsVisible) { previous = -1; CompositionTarget.Rendering += Tick; } };
-            int start = pref.Mode == 1 ? pref.Last : pref.Mode == 2 ? 4 : 18;
+            IsVisibleChanged += (s2, e2) => { if (!IsVisible) { panel?.Close(); click.Stop(); } MonitorTasks(); CompositionTarget.Rendering -= Tick; if (IsVisible) { previous = -1; CompositionTarget.Rendering += Tick; } };
+            int start = pref.Mode == 1 ? pref.Last : pref.Mode == 2 ? 4 : life.Period == "深夜" ? 8 : 18;
             Select(start, false);
-            Say(pref.ShowTask ? "悬停任务条看进度  ·  " + Edition.Hint : Edition.Hint + "  ·  右键选动作", 6);
+            Say("双击看生命状态  ·  " + Edition.Hint, 7);
         };
-        Closed += (s, e) => { taskLine.Watch(false); CompositionTarget.Rendering -= Tick; cancel.Cancel(); if (tray != null) { tray.Visible = false; tray.Dispose(); } Save(); };
+        Closed += (s, e) => { StopLife(); taskLine.Watch(false); CompositionTarget.Rendering -= Tick; cancel.Cancel(); if (tray != null) { tray.Visible = false; tray.Dispose(); } Save(); };
     }
     public void InitTray()
     {
         var m = new Forms.ContextMenuStrip();
         m.Items.Add("霜翎  ·  动作册", null, (s, e) => OpenMenu());
+        m.Items.Add("生命状态  ·  双击霜翎", null, (s, e) => { ShowPet(); OpenLife(); });
         m.Items.Add("语音设置", null, (s, e) => { ShowPet(); OpenVoice(); });
         m.Items.Add("查看 " + Edition.Quota, null, (s, e) => { ShowPet(); Quota(); });
         m.Items.Add("暂停 / 继续", null, (s, e) => Pause());
@@ -235,6 +236,11 @@ class Hero : Window
     }
     public void MonitorTasks()
     {
+        if (!pref.ShowTask || !IsVisible)
+        {
+            tasks = new TaskRhythm();
+            SyncFocus(false);
+        }
         taskLine.Watch(!testing && pref.ShowTask && IsVisible);
     }
     void Dimensions()
@@ -286,6 +292,7 @@ class Hero : Window
         try
         {
             string result = await Task.Run(() => Usage.Read());
+            quotaUntil = real.Elapsed.TotalSeconds + 14;
             Say(result, 14);
         }
         catch { Say(Edition.NoQuota, 6); }
@@ -297,6 +304,7 @@ class Hero : Window
         if (gallery != null && gallery.IsVisible)
             gallery.Close();
         var area = Monitor();
+        panel?.Close();
         voice = new VoiceWindow(VoiceStore.DefaultPath, area);
         voice.Owner = this;
         voice.Closed += (s, e) => { voice = null; if (closingWithHost) Close(); };
@@ -323,11 +331,14 @@ class Hero : Window
         paused = !paused;
         if (!paused)
             previous = -1;
+        SyncFocus(false);
+        RenderLife();
         Say(paused ? "已暂停" : "继续陪你。", 1.5);
         Refresh();
     }
     public void Play(int n)
     {
+        ResetActivity();
         pref.Mode = 1;
         pref.Last = n;
         paused = false;
@@ -336,7 +347,9 @@ class Hero : Window
     }
     public void Mode(int n)
     {
+        ResetActivity();
         pref.Mode = n;
+        if (n == 0) focus = tasks.State;
         paused = false;
         int next = n == 0 ? Automatic() : n == 1 ? (desired > 0 ? desired : 18) : 4;
         if (n == 1)
@@ -344,23 +357,12 @@ class Hero : Window
         Select(next, false);
         Save();
     }
-    int Automatic()
-    {
-        var now = DateTime.Now;
-        int[] pick = Actions.Plan(now.Hour * 60 + now.Minute);
-        if (id == 18 && elapsed >= 4.0)
-            return pick[0];
-        int n = pick[random.Next(pick.Length)];
-        for (int i = 0; i < 10 && n == id; i++)
-            n = pick[random.Next(pick.Length)];
-        return n;
-    }
     public void Refresh()
     {
         if (gallery != null && gallery.IsVisible)
             gallery.Refresh();
     }
-    public async void Select(int n, bool talk)
+    public async void Select(int n, bool talk, Bookmark resume = null)
     {
         int key = ++requestId;
         cancel.Cancel();
@@ -380,13 +382,18 @@ class Hero : Window
             clip = fresh;
             id = n;
             PositionCaption();
-            t = elapsed = 0;
+            t = resume?.Time ?? 0;
+            elapsed = resume?.Elapsed ?? 0;
+            if (resume == null && pref.Mode == 0 && focus == WorkState.Free && !reacting)
+                life?.Begin(n);
             previous = -1;
-            figure.Source = clip[0];
+            figure.Source = clip[(int)Math.Round(Actions.Position(id, t))];
             transition = previousImage.Source == null ? -1 : 0;
             figure.Opacity = transition < 0 ? 1 : 0;
             deadline = pref.Mode == 2 ? Actions.Length(n) * Math.Ceiling(3.5 / Actions.Length(n)) : n == 8 ? 55 : n == 18 ? 4.3 : random.Next(13, 26);
-            if (talk && !requesting)
+            if (resume != null) deadline = resume.Deadline;
+            RenderLife();
+            if (talk && !requesting && real.Elapsed.TotalSeconds >= quotaUntil)
                 Say(VoiceCues.ActionLines[n]);
             Refresh();
         }
@@ -435,16 +442,7 @@ class Hero : Window
         elapsed += dt;
         frames++;
         double duration = Actions.Length(id);
-        if (desired == id && pref.Mode != 1 && (pref.Mode == 2 ? t >= deadline : elapsed >= deadline))
-        {
-            int next = pref.Mode == 0 ? Automatic() : Actions.Order[(Array.IndexOf(Actions.Order, id) + 1) % 29];
-            if (next == id)
-            {
-                elapsed = t = 0;
-            }
-            else
-                Select(next, false);
-        }
+        StepActivity();
         double f = Actions.Position(id, t);
         int ix = (int)Math.Round(f);
         var frame = clip[ix];
@@ -467,6 +465,7 @@ class Hero : Window
         if (!ReferenceEquals(figure.Source, frame))
         {
             figure.Source = frame;
+            if (panel != null) panel.Portrait.Source = frame;
             changes++;
         }
         Move(id, t, duration, f, shift, fx, pref.Effects);

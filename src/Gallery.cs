@@ -129,7 +129,7 @@ class Gallery : Window
         }
         root.Children.Add(modesRow);
         var row = new DockPanel { Height = 35, LastChildFill = false };
-        var hint = Txt(Edition.Hint + "   ·   拖动移动   ·   滚轮缩放", 11, Muted);
+        var hint = Txt(Edition.Hint + "   ·   双击看状态", 11, Muted);
         row.Children.Add(hint);
         var quit = Link(Txt("退出", 12, Muted), () => pet.Close());
         quit.Width = 46;
@@ -140,6 +140,10 @@ class Gallery : Window
         pause.Name = "PauseButton";
         DockPanel.SetDock(pause, Dock.Right);
         row.Children.Add(pause);
+        var life = Link(Txt("生命状态", 12, Purple, true), () => pet.OpenLife());
+        life.Width = 74;
+        DockPanel.SetDock(life, Dock.Right);
+        row.Children.Add(life);
         pauseText = (TextBlock)pause.Child;
         root.Children.Add(row);
         Page(page);

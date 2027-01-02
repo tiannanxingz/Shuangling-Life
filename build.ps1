@@ -36,6 +36,7 @@ if($Voice){
     dotnet $cc @watch /deterministic+ /target:winexe /out:bin\Shuangling-Follow.exe follow\Link.cs follow\Watcher.cs
     if ($LASTEXITCODE) {throw 'Watcher build failed'}
     $opt+='/resource:bin\Shuangling-Follow.exe,follow.exe'
+    $opt+='/resource:src\LifeWindow.xaml,LifeWindow.xaml'
     $sources+=Get-Item -LiteralPath follow\Link.cs
     Get-ChildItem store -Filter *.seq | ForEach-Object {$opt+="/resource:store\$($_.Name),a$($_.BaseName)"}
 }
@@ -74,6 +75,15 @@ if($Harness){
     if ($LASTEXITCODE -ne 0) {throw 'Harness session tests failed'}
 }
 $sources=$sources | ForEach-Object FullName
+if(!$Voice -and !$Harness){
+    # Simulated clock and task events. Render the panel off screen without opening a desktop pet.
+    $checks=@($opt | Where-Object {$_ -notmatch '^/(out:|target:|win32icon:)'})
+    $checks+='/target:exe','/out:bin\LifeTests.exe','/main:LifeTests'
+    dotnet $cc @checks @sources tests\LifeTests.cs
+    if ($LASTEXITCODE) {throw 'Companion test compilation failed'}
+    & "$PSScriptRoot\bin\LifeTests.exe"
+    if ($LASTEXITCODE) {throw 'Companion checks failed'}
+}
 dotnet $cc @opt @sources
 if ($LASTEXITCODE -ne 0) {exit $LASTEXITCODE}
 Get-Item "bin\$filename" | Select-Object Name,Length

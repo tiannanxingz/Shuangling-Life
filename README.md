@@ -4,23 +4,37 @@
 
 | 版本 | Windows x64 单文件下载 | 单击霜翎 |
 | --- | --- | --- |
-| DeepSeek Harness 专版 | [Shuangling-Harness.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v3.2.1-harness/Shuangling-Harness.exe) | 查看小鲸鱼组件上次记录的余额及时间 |
-| Codex 版 | [Shuangling-Life.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v3.1.0/Shuangling-Life.exe) | 查询 Codex 剩余额度和重置时间 |
+| DeepSeek Harness 专版 | [Shuangling-Harness.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.0.0/Shuangling-Harness.exe) | 查看小鲸鱼组件上次记录的余额及时间 |
+| Codex 版 | [Shuangling-Life.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.0.0/Shuangling-Life.exe) | 查询 Codex 剩余额度和重置时间 |
 
 [查看版本记录与校验值](https://github.com/tiannanxingz/Shuangling-Life/releases)
 
-### 3.3 预览版 · 跟随应用启停
+## 4.0 · 霜翎的一天
 
-下载 [ChatGPT / Codex 版](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v3.3.0-preview/Shuangling-Life.exe) 或 [DeepSeek Harness 版](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v3.3.0-preview/Shuangling-Harness.exe)，将程序放在固定位置。首次打开后，右键 Windows 通知区域的霜翎图标，勾选「跟随 ChatGPT 启停」或「跟随 DeepSeek Harness 启停」。两个开关互相独立。
+**双击桌面上的霜翎**，可以看到她正在做什么、心情如何、在想什么，以及精力、饱腹、困意、好奇和熟悉五项数值。点「摸摸头」「投喂」「一起玩」就能和她互动。也可以把鼠标放在她头顶，不按键，轻轻左右来回划一下。单击会等系统的双击时间过去再查额度。
+
+<p align="center"><img src="docs/life.png" width="388" alt="霜翎比心时的生命状态和三种互动按钮"></p>
+
+- **日常生活**　自动作息会参考本地时间、体力、饱腹和好奇程度。她会自己吃饭、午休，夜里睡觉。离线时按经过的时间模拟休息和用餐，最多回算 24 小时。熟悉度不会因离开而降低。
+- **互动与心情**　给她摸头时可能会害羞或比心。精力足时她愿意飞行、跳舞，犯困时更喜欢抱着玩偶。吃饱后她会把食物留到下一餐。数值和心情是本机模拟，台词由规则选择。
+- **短期记忆**　回应互动后接着播放原来的动作。自动作息会记住被工作打断的动作和进度，超过 15 分钟就按新的时间和需要重新选择。单套循环、顺序播放和暂停始终由你控制。
+- **工作陪伴**　自动作息开启且任务条可见时，收到任务进入工作，等待回应时思考，多项任务都结束且最后一项成功时庆祝。不会为启动前的完成记录再次庆祝。隐藏任务标题会同时停用任务联动。
+- **本机保存**　ChatGPT 和 Harness 版在 `%LOCALAPPDATA%\Shuangling` 下分别保存 `companion-chatgpt.json` 和 `companion-harness.json`。只记数值和时间标记，不保存任务名称、对话或鼠标轨迹。每分钟、互动后和退出时保存。动画中断点只在当前运行期间有效。
+
+右键动作册、托盘菜单或启动参数 `--life` 都能打开状态窗口。按 Esc 可以收起窗口。本次沿用 29 套动作和待机动画，不需要模型或麦克风。语音设置仍是文字预览，尚未接入语音控制。
+
+### 跟随应用启停
+
+下载 [ChatGPT / Codex 版](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.0.0/Shuangling-Life.exe) 或 [DeepSeek Harness 版](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v4.0.0/Shuangling-Harness.exe)，将程序放在固定位置。首次打开后，右键 Windows 通知区域的霜翎图标，勾选「跟随 ChatGPT 启停」或「跟随 DeepSeek Harness 启停」。两个开关互相独立。
 
 - 对应的桌面应用打开时，霜翎自动出现。最小化时保留，最后一个主窗口关闭或收进托盘约 3 秒后退出。网页标签和后台命令行进程不会触发跟随。
 - 手动退出霜翎后，本次会话不会反复启动她。下次关闭并重新打开对应应用时恢复。若正在编辑语音设置，桌宠先隐藏，编辑窗口关闭后再退出。
 - 开关默认关闭。启用后会在当前用户的 Windows 登录启动项中登记 ShuanglingFollow。这个小程序只检查当前登录会话里的应用窗口，不会启动 ChatGPT 或 Harness。取消两个版本的跟随后，登录启动项会移除，跟随程序会自行结束。
 - 如果更换了桌宠程序的位置，打开新位置的程序，关闭并重新开启跟随即可更新路径。
 
-### 3.3 预览版 · 语音设置
+### 语音设置
 
-只想写台词时，下载并打开 [Shuangling-Voice.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v3.3.0-preview/Shuangling-Voice.exe) 即可。这个小工具不会启动桌宠、Codex 或 Harness。[3.3 预览版](https://github.com/tiannanxingz/Shuangling-Life/releases/tag/v3.3.0-preview) 的两个桌宠程序也内置了同一个窗口。右键霜翎，点动作册顶部的扬声器图标，或从托盘菜单选择「语音设置」。
+只想写台词时，下载并打开 [Shuangling-Voice.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v3.3.0-preview/Shuangling-Voice.exe) 即可。这个小工具不会启动桌宠、Codex 或 Harness。两个 4.0 桌宠程序也内置了同一个窗口。右键霜翎，点动作册顶部的扬声器图标，或从托盘菜单选择「语音设置」。
 
 <p align="center"><img src="docs/voice.png" width="370" alt="霜翎的语音设置窗口，包含动作姿势、台词编辑框和配音清单"></p>
 
@@ -41,12 +55,14 @@
 | 操作 | 功能 |
 | --- | --- |
 | 左键单击 | 查看所选版本的余额记录或额度 |
+| 左键双击 | 打开生命状态窗口 |
+| 在头顶轻轻来回划动 | 摸摸头，无需按键 |
 | 鼠标停在头顶任务条上 | 暂停轮换，查看各项任务的完整标题、状态、已用时间和更新时间 |
 | 右键 | 打开动作册，选择动作或播放模式 |
 | 按住左键拖动 | 移动霜翎 |
 | 滚轮 | 调整大小 |
 | 齿轮 | 调整播放速度、置顶、特效、待机视线跟随和任务标题 |
-| 系统托盘 | 找回、隐藏、暂停或退出。3.3 预览版还包含语音设置和跟随开关 |
+| 系统托盘 | 找回、隐藏、暂停或退出，也可以打开生命状态、语音设置或切换跟随开关 |
 
 <p align="center"><img src="docs/task.png" width="258" alt="使用虚构任务标题演示两项任务轮换和计时"> <img src="docs/gallery.png" width="325" alt="动作册的互动页"></p>
 
@@ -105,6 +121,8 @@
 3. 在生成的 `bin` 目录里打开对应的单文件程序。
 
 Harness 首次构建会从 NuGet 恢复 `dependencies.csv` 中固定版本的解压库和依赖，校验 SHA-256 后嵌入程序。运行时无需安装这些库。详见 [第三方声明](THIRD-PARTY-NOTICES.txt)。
+
+构建 ChatGPT / Codex 版时自动运行生物钟、状态保存、互动、任务切换和动作恢复测试。使用模拟任务和临时数据，状态窗口预览会生成到 `qa/life.png`。
 
 构建独立语音设置工具时只提取 29 张动作预览帧。构建脚本会在临时配置上测试台词切换、保存、恢复和并发编辑，生成的窗口截图位于 `qa/`。测试不会启动桌宠。
 
