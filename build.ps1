@@ -28,6 +28,15 @@ if($Voice){
     & "$PSScriptRoot\bin\VoiceTests.exe"
     if ($LASTEXITCODE) {throw 'Voice checks failed'}
 }else{
+    $watch=@($opt | Where-Object {$_ -notmatch '^/(resource:|out:|target:|r:.*\\WPF\\)'})
+    dotnet $cc @watch /target:exe /main:FollowTests /out:bin\FollowTests.exe follow\Link.cs follow\Watcher.cs tests\FollowTests.cs
+    if ($LASTEXITCODE) {throw 'Follow test compilation failed'}
+    & "$PSScriptRoot\bin\FollowTests.exe"
+    if ($LASTEXITCODE) {throw 'Follow state tests failed'}
+    dotnet $cc @watch /deterministic+ /target:winexe /out:bin\Shuangling-Follow.exe follow\Link.cs follow\Watcher.cs
+    if ($LASTEXITCODE) {throw 'Watcher build failed'}
+    $opt+='/resource:bin\Shuangling-Follow.exe,follow.exe'
+    $sources+=Get-Item -LiteralPath follow\Link.cs
     Get-ChildItem store -Filter *.seq | ForEach-Object {$opt+="/resource:store\$($_.Name),a$($_.BaseName)"}
 }
 if($Harness){
@@ -56,7 +65,7 @@ if($Harness){
     }
     $opt+='/resource:THIRD-PARTY-NOTICES.txt,licenses'
     # Verify the reader on generated fixtures, without launching the WPF pet.
-    $checks=@($opt | Where-Object {$_ -notmatch '^/(resource:(store|THIRD|src)|out:|target:|win32icon:|r:.*\\WPF\\)'})
+    $checks=@($opt | Where-Object {$_ -notmatch '^/(resource:(store|THIRD|src|bin)|out:|target:|win32icon:|r:.*\\WPF\\)'})
     $checks+='/target:exe','/out:bin\SessionFormatTests.exe'
     $testSources=@('src\TaskModel.cs','tests\SessionFormatTests.cs') + @(Get-ChildItem harness -Filter *.cs | ForEach-Object FullName)
     dotnet $cc @checks @testSources

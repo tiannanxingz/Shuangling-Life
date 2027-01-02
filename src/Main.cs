@@ -107,19 +107,27 @@ class Program
                 return 0;
             }
             bool first;
+            bool followed = args.Length == 1 && args[0] == "--followed";
             using (var guard = new Mutex(true, @"Local\" + Edition.Instance, out first))
             using (var wake = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\" + Edition.Wake))
+            using (var close = new EventWaitHandle(false, EventResetMode.AutoReset, FollowLink.CloseEvent(Edition.Harness)))
+            using (var resume = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\" + Edition.Wake + "Follow"))
             {
                 if (!first)
                 {
-                    wake.Set();
+                    if (followed) resume.Set();
+                    else wake.Set();
                     return 0;
                 }
                 var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
                 var hero = new Hero();
                 var handle = ThreadPool.RegisterWaitForSingleObject(wake, (a, b) => hero.Dispatcher.BeginInvoke(new Action(() => { hero.Home(); hero.OpenMenu(); })), null, -1, false);
+                var stop = ThreadPool.RegisterWaitForSingleObject(close, (a, b) => hero.Dispatcher.BeginInvoke(new Action(hero.HostClosed)), null, -1, false);
+                var restart = ThreadPool.RegisterWaitForSingleObject(resume, (a, b) => hero.Dispatcher.BeginInvoke(new Action(hero.HostOpened)), null, -1, false);
                 app.Run(hero);
                 handle.Unregister(null);
+                stop.Unregister(null);
+                restart.Unregister(null);
             }
             return 0;
         }

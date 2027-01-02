@@ -31,6 +31,7 @@ internal sealed partial class TaskFeed
 internal static class Edition
 {
 #if HARNESS
+    public static readonly bool Harness = true;
     public const string Label = "DeepSeek Harness";
     public const string Product = "霜翎 · Harness";
     public const string Version = "3.3.0.0";
@@ -45,6 +46,7 @@ internal static class Edition
     public const string Tag = "Harness · ";
     public const string Example = "Harness  ·  示例余额记录\n上次余额 ¥18.60  ·  当日使用 ¥1.40";
 #else
+    public static readonly bool Harness = false;
     public const string Label = "Codex";
     public const string Product = "霜翎 · 桌面伙伴";
     public const string Version = "3.3.0.0";

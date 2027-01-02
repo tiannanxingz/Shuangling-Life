@@ -9,7 +9,16 @@
 
 [查看版本记录与校验值](https://github.com/tiannanxingz/Shuangling-Life/releases)
 
-### 语音设置预览版
+### 3.3 预览版 · 跟随应用启停
+
+下载 [ChatGPT / Codex 版](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v3.3.0-preview/Shuangling-Life.exe) 或 [DeepSeek Harness 版](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v3.3.0-preview/Shuangling-Harness.exe)，将程序放在固定位置。首次打开后，右键 Windows 通知区域的霜翎图标，勾选「跟随 ChatGPT 启停」或「跟随 DeepSeek Harness 启停」。两个开关互相独立。
+
+- 对应的桌面应用打开时，霜翎自动出现。最小化时保留，最后一个主窗口关闭或收进托盘约 3 秒后退出。网页标签和后台命令行进程不会触发跟随。
+- 手动退出霜翎后，本次会话不会反复启动她。下次关闭并重新打开对应应用时恢复。若正在编辑语音设置，桌宠先隐藏，编辑窗口关闭后再退出。
+- 开关默认关闭。启用后会在当前用户的 Windows 登录启动项中登记 ShuanglingFollow。这个小程序只检查当前登录会话里的应用窗口，不会启动 ChatGPT 或 Harness。取消两个版本的跟随后，登录启动项会移除，跟随程序会自行结束。
+- 如果更换了桌宠程序的位置，打开新位置的程序，关闭并重新开启跟随即可更新路径。
+
+### 3.3 预览版 · 语音设置
 
 只想写台词时，下载并打开 [Shuangling-Voice.exe](https://github.com/tiannanxingz/Shuangling-Life/releases/download/v3.3.0-preview/Shuangling-Voice.exe) 即可。这个小工具不会启动桌宠、Codex 或 Harness。[3.3 预览版](https://github.com/tiannanxingz/Shuangling-Life/releases/tag/v3.3.0-preview) 的两个桌宠程序也内置了同一个窗口。右键霜翎，点动作册顶部的扬声器图标，或从托盘菜单选择「语音设置」。
 
@@ -37,7 +46,7 @@
 | 按住左键拖动 | 移动霜翎 |
 | 滚轮 | 调整大小 |
 | 齿轮 | 调整播放速度、置顶、特效、待机视线跟随和任务标题 |
-| 系统托盘 | 找回、隐藏、暂停或退出 |
+| 系统托盘 | 找回、隐藏、暂停或退出。3.3 预览版还包含语音设置和跟随开关 |
 
 <p align="center"><img src="docs/task.png" width="258" alt="使用虚构任务标题演示两项任务轮换和计时"> <img src="docs/gallery.png" width="325" alt="动作册的互动页"></p>
 
@@ -85,7 +94,7 @@
 - 程序使用 Windows 自带的 SQLite 以只读模式查阅 `CODEX_HOME`（默认为用户目录下的 `.codex`）中的 `state_5.sqlite`，并检查 `sessions` 中的本地事件头。仅用会话名称、时间和事件类型，不显示对话正文、命令或工具结果，不向 GitHub 上传任务数据。未命名任务显示“Codex 任务”。
 - 完成、中断或失败的记录保留约 45 秒。活动任务超过 12 分钟无新记录会暂时移出列表。没有活动记录时显示“等待新任务”，无法打开本地索引时显示“暂未连接”。此功能依赖本机 Codex 记录，无法读取纯网页会话。记录格式改变或单轮日志过大时可能漏报。
 - 单击查询额度时，程序调用本机已登录的 Codex 客户端读取账号返回的额度窗口。没有对应客户端或网络不可用时，查询可能失败。动画可离线使用。
-- 位置和偏好设置保存在 `%LOCALAPPDATA%\Shuangling\life.json`。程序不添加开机启动项。
+- 位置和偏好设置保存在 `%LOCALAPPDATA%\Shuangling\life.json`。跟随开关及程序路径按当前 Windows 用户分别保存。
 
 ## 本地构建
 

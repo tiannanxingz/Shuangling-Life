@@ -69,6 +69,7 @@ class Hero : Window
     BitmapSource[] clip, looks;
     Gallery gallery;
     VoiceWindow voice;
+    bool closingWithHost;
     System.Windows.Point pointer;
     Forms.NotifyIcon tray;
     CancellationTokenSource cancel = new CancellationTokenSource();
@@ -148,6 +149,7 @@ class Hero : Window
             if (testing)
                 return;
             InitTray();
+            KeepVisible();
             TryLook();
             MonitorTasks();
             CompositionTarget.Rendering += Tick;
@@ -167,9 +169,43 @@ class Hero : Window
         m.Items.Add("暂停 / 继续", null, (s, e) => Pause());
         m.Items.Add("移回主屏", null, (s, e) => { Home(); ShowPet(); Save(); });
         m.Items.Add("隐藏 / 显示", null, (s, e) => { if (IsVisible) Hide(); else ShowPet(); });
+        var follow = new Forms.ToolStripMenuItem("跟随 " + FollowLink.Host(Edition.Harness) + " 启停");
+        m.Opening += (s, e) => follow.Checked = FollowLink.Target(Edition.Harness) != null;
+        follow.Click += (s, e) => ToggleFollow(!follow.Checked);
+        m.Items.Add(follow);
         m.Items.Add("退出霜翎", null, (s, e) => Close());
         tray = new Forms.NotifyIcon { Text = Edition.Product + "  ·  右键打开动作册", Icon = System.Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location), ContextMenuStrip = m, Visible = true };
         tray.MouseClick += (s, e) => { if (e.Button == Forms.MouseButtons.Left) OpenMenu(); };
+    }
+    private void ToggleFollow(bool enabled)
+    {
+        try
+        {
+            string target = enabled ? Assembly.GetExecutingAssembly().Location : null;
+            var chat = Edition.Harness ? FollowLink.Target(false) : target;
+            var harness = Edition.Harness ? target : FollowLink.Target(true);
+            FollowLink.Set(chat, harness);
+            ShowPet();
+            Say(enabled ? "已开启跟随，下次登录后仍会生效。" : "已关闭此版本的跟随。", 4);
+        }
+        catch (Exception) { ShowPet(); Say("无法更改跟随设置，请检查程序路径。", 5); }
+    }
+    public void HostClosed()
+    {
+        if (FollowLink.Target(Edition.Harness) == null)
+            return;
+        if (voice == null) { Close(); return; }
+        // Do not discard an unfinished script when the host disappears.
+        voice.Owner = null;
+        closingWithHost = true;
+        Hide();
+    }
+    public void HostOpened()
+    {
+        if (!closingWithHost) return;
+        closingWithHost = false;
+        ShowPet();
+        if (voice != null) voice.Owner = this;
     }
     public void Home()
     {
@@ -263,7 +299,7 @@ class Hero : Window
         var area = Monitor();
         voice = new VoiceWindow(VoiceStore.DefaultPath, area);
         voice.Owner = this;
-        voice.Closed += (s, e) => voice = null;
+        voice.Closed += (s, e) => { voice = null; if (closingWithHost) Close(); };
         voice.Show();
         voice.Activate();
     }
